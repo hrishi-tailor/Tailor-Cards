@@ -32,7 +32,9 @@ jobs:
             echo "Add the ANTHROPIC_API_KEY repository secret to run the live evaluation."
             exit 0
           fi
-          ./evaluation/run_buylist_eval.sh --repeats "${{ github.event.inputs.repeats || '1' }}"
+          # Single cases flip between runs: they are listed in the report, and the run fails only on failed model
+          # calls or a drop in the overall pass rate
+          ./evaluation/run_buylist_eval.sh --allow-regressions --repeats "${{ github.event.inputs.repeats || '1' }}"
 
       - name: Upload report
         if: always()

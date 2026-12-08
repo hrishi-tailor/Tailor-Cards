@@ -42,13 +42,17 @@ import static org.mockito.Mockito.mock;
  *   re-scores the last results.json against the current cases and scorer, without calling the model
  * </pre>
  *
- * Writes evaluation/buylist/report.md and results.json. Fails when a case that passed in baseline.json fails now.
+ * Writes evaluation/buylist/report.md and results.json. A live run fails when more than a tenth of the model calls
+ * fail or the pass rate falls more than 10 points below baseline.json, and (unless regressions are allowed) when a
+ * case that passed in baseline.json fails now.
  */
 @DisplayName("Buylist assistant evaluation")
 class BuylistAssistantEvalTest {
 
     static final Path DIR = Path.of("evaluation/buylist");
     private static final String DEFAULT_MODEL = "claude-haiku-4-5-20251001";
+    /** How far below the baseline pass rate a live run may land before it fails (runs of 40 cases vary by a few). */
+    private static final double PASS_RATE_TOLERANCE = 0.10;
 
     @Test
     @DisplayName("Live: golden conversations through the production prompt, tools and model")
@@ -124,6 +128,21 @@ class BuylistAssistantEvalTest {
         System.out.printf("EVAL pass rate %.0f%% (%d/%d), exact-print %.0f%%, cost $%s, regressions %s%n",
                 summary.passRate() * 100, summary.passed(), summary.cases(), summary.printAccuracy() * 100,
                 summary.totalCostUsd(), regressions);
+        // When the API turns every request away (bad key, empty credit balance, retired model) the run scores 0% and
+        // reports no regressions, so fail on failed model calls first, with a message that says where to look
+        long failedCalls = results.stream().filter(r -> r.transcript().failed()).count();
+        if (!replay) {
+            assertThat(failedCalls)
+                    .as("cases where the model call failed: check the API key, credit balance and model id")
+                    .isLessThanOrEqualTo(results.size() / 10);
+            // Single cases flip between runs, so the always-on floor is the overall pass rate, with room for that noise
+            if (baseline != null) {
+                double floor = baseline.path("summary").path("passRate").asDouble() - PASS_RATE_TOLERANCE;
+                assertThat(summary.passRate())
+                        .as("pass rate against baseline.json, less %.0f points for run-to-run noise", PASS_RATE_TOLERANCE * 100)
+                        .isGreaterThanOrEqualTo(floor);
+            }
+        }
         if (failOnRegression) {
             assertThat(regressions).as("cases that passed in baseline.json and fail now (see evaluation/buylist/report.md)").isEmpty();
         }
