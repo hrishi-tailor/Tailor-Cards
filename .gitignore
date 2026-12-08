@@ -13,3 +13,7 @@ uploads/
 *.p12
 credentials.json
 
+
+# Evaluation run outputs (baseline.json is tracked)
+evaluation/buylist/results*.json
+evaluation/buylist/report*.md
