@@ -58,8 +58,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/buylist/*/messages").permitAll()
                 // Public buylist chat (its own email-verified session token is checked in code)
                 .requestMatchers("/api/buylist-chat/**").permitAll()
-                // Public Trade Assistant customer actions
-                .requestMatchers("/api/trade-assistant/**").permitAll()
                 // Public Demo Mode status indicator
                 .requestMatchers("/api/auth/demo-status").permitAll()
                 // Admin second factor (setup and sign-in): needs the admin password, not a second-factor session

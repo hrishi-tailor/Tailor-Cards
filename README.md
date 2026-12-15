@@ -258,4 +258,4 @@ Store credit is 80% of market value; played and damaged cards get their cash rat
 - [Listing generator](docs/listing-generator.md): photo-to-draft for admins
 - [AI buylist latency](docs/performance.md): where the time goes, before/after timings, the benchmark and production queries
 - [Security](docs/security.md): admin two-factor login, lockout, headers, audit log, upload checks, scanning in CI
-- [Trade pricing engine](docs/trade-pricing-engine.md): the deterministic engine behind `/api/trade-assistant` (legacy; the AI buylist replaced its customer page)
+- [Trade pricing engine](docs/trade-pricing-engine.md): the deterministic engine from the first version of selling to the store (legacy; the AI buylist replaced it)

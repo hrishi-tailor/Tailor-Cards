@@ -1,6 +1,6 @@
 # Trade pricing engine
 
-> The customer-facing "Sell or Trade" page was replaced by the [AI buylist](ai-buylist.md) at `/sell` (old links redirect there). This deterministic engine and its `/api/trade-assistant` API are still in the codebase. The AI buylist uses the same `buy_rules` table, which now also has per-condition rates (see the README).
+> The customer-facing "Sell or Trade" page was replaced by the [AI buylist](ai-buylist.md) at `/sell` (old links redirect there). Its public `/api/trade-assistant` endpoints were removed in December 2026 because nothing called them; the engine itself is still in the codebase, along with its tests. The AI buylist uses the same `buy_rules` table, which now also has per-condition rates (see the README).
 
 The first version of selling to the store: a chat where customers described the cards they wanted to **sell for cash** or **trade for store cards**, and a deterministic Java engine priced the deal from live market rates.
 
