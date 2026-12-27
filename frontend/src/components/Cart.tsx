@@ -118,7 +118,7 @@ export function Cart() {
             </svg>
           </div>
           <h2>Your Cart is Empty</h2>
-          <p>You haven't added any cards yet. Browse singles, graded slabs and sealed product in the shop.</p>
+          <p>You haven't added any cards yet. Browse singles, graded cards and sealed product in the shop.</p>
           <Link to="/shop" className="tc-browse-btn">
             Browse All Cards
           </Link>

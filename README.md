@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/hrishi-tailor/Tailor-Cards/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hrishi-tailor/Tailor-Cards/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white">
+  <img alt="Java 25" src="https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white">
   <img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Flyway-4169E1?logo=postgresql&logoColor=white">
@@ -23,13 +23,13 @@
   <img src="docs/images/home.png" alt="Tailor Cards homepage" width="860" />
 </p>
 
-> **Status:** the store is live at [tailorcards.com](https://tailorcards.com) and takes real orders. The AI buylist is in a private beta with repeat customers.
+> **Status:** the store is live at [tailorcards.com](https://tailorcards.com) and takes real orders. The AI buylist is in beta.
 
 ## In plain English
 
 Tailor Cards is a real Pokémon card business I've run since September 2024, first at card shows and on Facebook Marketplace, Instagram and eBay. I built this website for it, end to end:
 
-- **A shop that can't double-sell.** Most cards are one of a kind, so stock is checked twice during checkout and two people can never pay for the same card. Every listing has photos of the exact card.
+- **A shop that can't double-sell.** Most cards are one of a kind, so a card is set aside while a buyer pays and a second buyer can't check out with it. Every listing has photos of the exact card.
 - **An offer in seconds.** People selling a collection can type, paste a list or scan cards with their phone camera. An AI assistant recognises the cards and looks up live market prices; a 60-card list is priced in about 17 seconds.
 - **Fair by design.** The AI explains, but it never sets a price. Offers come from published rates, and a person approves every deal.
 - **Run like a real business.** Market prices are collected every day, sales feed a business dashboard, and a weekly report is emailed every Monday.
@@ -61,7 +61,7 @@ Tailor Cards started as a one-person business selling cards on Instagram, Facebo
 **Shop**
 - Catalog of singles, graded slabs and sealed product with filters, search and a quick view.
 - Every listing shows the official card image plus the store's own photos of the exact copy.
-- Guest cart with no account needed; Stripe Checkout with stock checked before payment and again when the payment lands.
+- Guest cart with no account needed; Stripe Checkout, with the cards held for the buyer until they pay or the payment page expires.
 - Light and dark themes.
 
 **Sell to us (AI buylist)**
@@ -75,7 +75,7 @@ Tailor Cards started as a one-person business selling cards on Instagram, Facebo
 - Show mode: log card-show deals on a phone in a few taps, with an offline queue for halls with no signal.
 - Buylist queue with the transcript, prices, photos and red flags for each submission.
 - Listing generator: photos of a card become an editable product draft.
-- Product photos, card linking for official images, and editable buy rates.
+- Product photos, card linking for official images, and buy rates the owner can change through the admin API.
 
 ## How the AI is kept honest
 
@@ -94,19 +94,19 @@ Changes to the assistant are measured with an **evaluation harness**: 40 labelle
 
 ## Engineering decisions
 
-- **Optimistic locking** (`@Version` on `Product`) so two buyers can't both check out the last copy of a card; the loser gets a clean `409`.
-- **Stock is checked twice:** once before the Stripe session is created and again when the signed webhook arrives, and repeated webhook deliveries for the same session are recorded once.
+- **Stock holds:** starting checkout locks the product row and records a hold that lasts slightly longer than the Stripe page (31 minutes). A second buyer gets a clean `409` before paying. `@Version` on `Product` also catches concurrent edits.
+- **Stock is checked again when the signed webhook arrives.** If the card was sold elsewhere meanwhile (at a show, for example), the order is saved as `PAID_STOCK_CONFLICT` for a refund. Repeated webhook deliveries are recorded once.
 - **Flyway with `ddl-auto=validate`.** Production was baselined at V1, so every later migration is idempotent and tested against a dump of the production schema.
 - **Prices in CAD, stored in USD.** Market data is USD (TCGplayer) or EUR (Cardmarket); customers see CAD at the daily Bank of Canada rate.
 - **Latency budget.** A 60-card lot is matched and priced in about 16 s (from 35 s), checked by a benchmark test that also fails if any price changes. See [docs/performance.md](docs/performance.md).
 - **Card scanner checks run in the browser.** Edge, light, glare and focus checks take about a millisecond per frame, so customers get instant feedback and only good photos reach the vision model.
-- **Rates are data, not code.** Buy rates and trade parameters live in database tables the owner edits in the admin, so a pricing change never needs a deploy.
+- **Rates are data, not code.** Buy rates and trade parameters live in database tables the owner changes through the admin API, so a pricing change never needs a deploy.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React 19 + TypeScript<br/>(Vite, on Vercel)"] -->|"/api/* rewrite"| API["Spring Boot 4<br/>Java 21 (Docker on Render)"]
+    Browser["React 19 + TypeScript<br/>(Vite, on Vercel)"] -->|"/api/* rewrite"| API["Spring Boot 4<br/>Java 25 (Docker on Render)"]
     API --> DB[("PostgreSQL<br/>Flyway migrations")]
     API --> Storage["Supabase Storage<br/>(local disk fallback)"]
     API --> Claude["Anthropic API<br/>chat, vision"]
@@ -117,7 +117,7 @@ flowchart LR
 
 | Layer | Stack |
 | :--- | :--- |
-| Backend | Java 21, Spring Boot 4.1, Spring Security, Spring Data JPA, Flyway, SpringDoc OpenAPI |
+| Backend | Java 25 (Java 21 language level), Spring Boot 4.1, Spring Security, Spring Data JPA, Flyway, SpringDoc OpenAPI |
 | Frontend | React 19, TypeScript, Vite, React Router |
 | Data | PostgreSQL (Supabase in production), Supabase Storage |
 | AI | Anthropic Messages API (Claude Haiku 4.5 by default), tool use and vision |
@@ -151,7 +151,7 @@ docs/                              Feature documentation
 
 ## Running locally
 
-**Requirements:** Java 21, Node 20+, PostgreSQL (or Docker).
+**Requirements:** Java 21 or newer (production and CI use 25), Node 20+, PostgreSQL (or Docker).
 
 ```bash
 docker run -d --name tc-local-pg -e POSTGRES_DB=tailorcards -e POSTGRES_PASSWORD=postgres -p 5433:5432 postgres:17
@@ -230,11 +230,12 @@ Production runs as three pieces:
 
 ## Buy rates
 
-Rates are rows in the `buy_rules` table, editable in the admin, and shown to customers as they are.
+Rates are rows in the `buy_rules` table, editable through the admin API, and shown to customers as they are.
 
 | Item | Cash |
 | :--- | ---: |
 | PSA 10 / BGS Black Label | 82% |
+| CGC 10 | 80% |
 | PSA 9 | 78% |
 | Near mint | 77% |
 | Sealed product | 70% |
@@ -245,7 +246,7 @@ Rates are rows in the `buy_rules` table, editable in the admin, and shown to cus
 | Damaged | 10% |
 | Anything else | 75% |
 
-Store credit is 80% of market value; played and damaged cards get their cash rate plus the same trade bonus.
+Store credit is 80% of market value and never less than the cash rate; played and damaged cards get their cash rate plus the same trade bonus.
 
 ## Documentation
 

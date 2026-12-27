@@ -329,7 +329,7 @@ export function SellBuylist() {
           <div className="tc-sell-badge">Sell to us</div>
           <h1 className="tc-sell-hero-title">Turn Your Cards into Instant Cash (CAD)</h1>
           <p className="tc-sell-hero-subtitle">
-            We acquire vintage holos, modern chase singles, factory-sealed boxes, and graded slabs (PSA, BGS, CGC).
+            We acquire vintage holos, modern chase singles, factory-sealed boxes, and graded cards (PSA, BGS, CGC).
             Send us photos and we'll review them and reply with an offer. No seller fees.
           </p>
         </div>

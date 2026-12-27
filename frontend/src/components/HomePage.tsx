@@ -83,7 +83,7 @@ export function HomePage() {
       <section className="tc-stats" aria-label="Our track record">
         <ul className="tc-wrap tc-stats-row">
           <li><strong>Since 2024</strong><span>buying and selling cards</span></li>
-          <li><strong>{loading ? '…' : sold.length}</strong><span>cards sold, all shown in the shop</span></li>
+          <li><strong>{loading ? '…' : sold.length}</strong><span>sold listings, all shown in the shop</span></li>
           <li><strong>~17 seconds</strong><span>to price a 60-card collection</span></li>
           <li><strong>Every offer</strong><span>checked by a person before we pay</span></li>
         </ul>
