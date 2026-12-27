@@ -48,14 +48,10 @@ class SecurityHeadersTest {
     }
 
     @Test
-    @DisplayName("Swagger UI gets a policy that lets its own scripts run, still no framing")
-    void docsHeaders() throws Exception {
-        mvc.perform(get("/swagger-ui/swagger-ui-bundle.js")).andExpect(status().isOk());
-        mvc.perform(get("/swagger-ui/index.html"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("script-src 'self'")))
-                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")))
-                .andExpect(header().string("X-Frame-Options", "DENY"));
+    @DisplayName("The API description is public; no Swagger UI page is served")
+    void apiDescription() throws Exception {
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
     }
 
     @Test

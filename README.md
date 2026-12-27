@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://tailorcards.com"><b>tailorcards.com</b></a> ·
-  <a href="https://tailor-cards-api.onrender.com/swagger-ui/index.html">API docs</a> ·
+  <a href="https://tailor-cards-api.onrender.com/v3/api-docs">API docs</a> ·
   <a href="docs/ai-buylist.md">AI buylist</a> ·
   <a href="docs/listing-generator.md">Listing generator</a>
 </p>
@@ -166,7 +166,7 @@ export DB_PORT=5433 DB_NAME=tailorcards DB_PASSWORD=postgres ADMIN_PASSWORD=chan
 cd frontend && npm install && npm run dev
 ```
 
-The backend runs on `http://localhost:8080` (Swagger UI at `/swagger-ui/index.html`) and the site on `http://localhost:5173`. Flyway creates and seeds the schema on first start.
+The backend runs on `http://localhost:8080` (OpenAPI description at `/v3/api-docs`) and the site on `http://localhost:5173`. Flyway creates and seeds the schema on first start.
 
 ### Environment
 

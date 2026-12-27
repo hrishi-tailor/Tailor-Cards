@@ -60,9 +60,9 @@ jobs:
           nohup java -jar target/api-*.jar > backend.log 2>&1 &
           for _ in $(seq 1 60); do curl -fs http://localhost:8080/api/products > /dev/null && break; sleep 2; done
           curl -fsS http://localhost:8080/api/products > /dev/null
-          # ZAP passes on error pages, so make sure the API docs it scans really load
-          curl -fsS http://localhost:8080/swagger-ui/index.html > /dev/null
-          curl -fsS http://localhost:8080/swagger-ui/swagger-ui-bundle.js > /dev/null
+          # The description also lists production; scan a copy that only knows this machine
+          curl -fsS http://localhost:8080/v3/api-docs | jq -e '.servers = [{"url": "http://localhost:8080"}]' > zap-openapi.json
+          test "$(jq '.paths | length' zap-openapi.json)" -gt 50
 
       - name: Build and serve the frontend with the production headers
         working-directory: frontend
@@ -82,12 +82,13 @@ jobs:
           allow_issue_writing: false
           artifact_name: zap-frontend
 
-      - name: ZAP baseline, API
-        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+      - name: ZAP scan, API (every documented endpoint, passive rules only)
+        uses: zaproxy/action-api-scan@5158fe4d9d8fcc75ea204db81317cce7f9e5453d # v0.10.0
         with:
-          target: http://localhost:8080/swagger-ui/index.html
+          target: zap-openapi.json
+          format: openapi
           rules_file_name: .zap/rules.tsv
-          cmd_options: -a -I -j
+          cmd_options: -S -a -I
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap-api
