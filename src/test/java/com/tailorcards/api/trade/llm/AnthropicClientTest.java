@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -129,5 +130,57 @@ class AnthropicClientTest {
         assertThat(AnthropicClient.cleanKey("  sk-ant-abc123\r\n")).isEqualTo("sk-ant-abc123");
         assertThat(AnthropicClient.cleanKey(null)).isEmpty();
         assertThat(new AnthropicClient("https://api.anthropic.com/v1", "\u001B[200~\u001B[201~", null, 10, 5).isConfigured()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Haiku 5.5: sends an effort level with room for thinking, and reads the answer after the thinking block")
+    void testHaiku55ThinkingResponse() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.anthropic.com/v1");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.anthropic.com/v1/messages"))
+                .andExpect(jsonPath("$.output_config.effort").value("medium"))
+                .andExpect(jsonPath("$.max_tokens").value(5120))
+                .andRespond(withSuccess("""
+                        {"content":[{"type":"thinking","thinking":"","signature":"abc"},{"type":"text","text":"Charizard"}],
+                         "stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":500}}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnthropicClient client = new AnthropicClient(builder.build(), "claude-haiku-5-5", 1024);
+        AnthropicResponse response = client.sendMessage("system", List.of(Map.of("role", "user", "content", "hi"))).orElseThrow();
+
+        assertThat(response.text()).isEqualTo("Charizard");
+        assertThat(client.calculateEstimatedCost(1000, 500)).isEqualByComparingTo("0.000350");
+        assertThat(client.calculateEstimatedCost(200_000, 1000)).isEqualByComparingTo("0.102500");
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("Haiku 4.5 requests carry no effort level, which that model rejects")
+    void testHaiku45SendsNoEffort() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.anthropic.com/v1");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.anthropic.com/v1/messages"))
+                .andExpect(jsonPath("$.output_config").doesNotExist())
+                .andExpect(jsonPath("$.max_tokens").value(1024))
+                .andRespond(withSuccess("{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}", MediaType.APPLICATION_JSON));
+
+        AnthropicClient client = new AnthropicClient(builder.build(), "claude-haiku-4-5-20251001", 1024);
+        assertThat(client.sendMessage("system", List.of(Map.of("role", "user", "content", "hi"))).orElseThrow().text()).isEqualTo("ok");
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("A declined request counts as no answer, so callers use their fallback")
+    void testRefusalReturnsEmpty() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.anthropic.com/v1");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        {"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":"general_harms"},
+                         "usage":{"input_tokens":10,"output_tokens":0}}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnthropicClient client = new AnthropicClient(builder.build(), "claude-haiku-5-5", 1024);
+        assertThat(client.sendMessage("system", List.of(Map.of("role", "user", "content", "hi")))).isEmpty();
     }
 }

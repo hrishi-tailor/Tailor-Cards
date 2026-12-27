@@ -87,7 +87,7 @@ public class ItemNormalizer {
 
     @Autowired
     public ItemNormalizer(AnthropicClient anthropicClient, BuylistLlmBudget budget, BuylistChatProperties properties) {
-        this(anthropicClient.withSettings(properties.getModel(), 4096, properties.getTimeoutSeconds()), budget, properties, true);
+        this(anthropicClient.withSettings(properties.getReadingModel(), 4096, properties.getTimeoutSeconds()), budget, properties, true);
     }
 
     ItemNormalizer(AnthropicClient client, BuylistLlmBudget budget, BuylistChatProperties properties, boolean ignored) {

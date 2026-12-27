@@ -73,6 +73,9 @@ public class BuylistChatService {
               "154", name "Charizard": search, get_card, tell them what you found with the market price, and add it.
             - If exactly one card matches, treat it as their card and add it (quantity 1 unless they said
               otherwise). Ask a question only when several cards match or nothing does after a retry.
+            - Add the card or sealed product in the same turn you find it. Never wait for its condition, quantity or
+              market price: leave the condition out if they didn't say it, add the item, then ask for the condition.
+              They can also set it in the list. A missing market price is no reason to wait either.
 
             SEARCHING:
             - search_cards takes the card name (e.g. "Mega Charizard X ex", "Charizard V", "Pikachu") in "name",
@@ -115,6 +118,8 @@ public class BuylistChatService {
               "Lost Origin", card_number "TG05"); never swap in a different print of the same Pokemon.
             - If the customer names a specific print and the search returns a different number, say you
               couldn't find that exact card instead of offering the other one.
+            - Promo cards, including those packed in a premium collection, box or tin, belong to a Black Star Promos
+              set, not to the set the product is named after. Search them by name and number without a set name.
 
             SEALED PRODUCTS:
             - ETB means Elite Trainer Box. Booster box, booster bundle, collection box, blister pack, and tin are sealed products.

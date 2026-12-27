@@ -138,7 +138,7 @@ class BuylistChatServiceTest {
 
         ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<List<Map<String, Object>>> messages = ArgumentCaptor.forClass(List.class);
-        verify(client).runToolLoop(system.capture(), messages.capture(), any(), any(), eq(5), any());
+        verify(client).runToolLoop(system.capture(), messages.capture(), any(), any(), eq(8), any());
         assertThat(system.getValue()).isEqualTo(BuylistChatService.SYSTEM_PROMPT);
         String sent = (String) messages.getValue().getLast().get("content");
         assertThat(sent).startsWith("<customer_message>").endsWith("</customer_message>");
