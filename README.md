@@ -71,6 +71,7 @@ Tailor Cards started as a one-person business selling cards on Instagram, Facebo
 - Every submission is reviewed by a person in the admin queue.
 
 **Admin**
+- Website orders: items, shipping address, refunds and what is left to ship.
 - Ledger of purchases and sales: revenue, profit, margin and days to sell by kind, channel and month, plus stock on hand at cost. History imports from CSV.
 - Show mode: log card-show deals on a phone in a few taps, with an offline queue for halls with no signal.
 - Buylist queue with the transcript, prices, photos and red flags for each submission.

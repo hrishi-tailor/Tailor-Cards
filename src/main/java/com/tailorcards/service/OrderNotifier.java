@@ -77,7 +77,7 @@ public class OrderNotifier {
                     "Everything in this order was already sold, so the buyer was refunded in full. Nothing to ship.";
             case StripeCheckoutService.STATUS_PARTLY_REFUNDED ->
                     "Part of this order was already sold and was refunded. Ship only the items below that aren't marked refunded.";
-            default -> "The shipping address is in Stripe.";
+            default -> "The shipping address is on the Orders page in the admin.";
         };
         return "Items:\n" + (order.getItems() == null ? "(see Stripe)" : order.getItems()) + "\n\n"
                 + "Paid: $" + order.getAmountTotal() + " " + order.getCurrency() + "\n"
