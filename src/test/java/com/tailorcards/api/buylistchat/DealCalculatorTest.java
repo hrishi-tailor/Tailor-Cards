@@ -57,7 +57,7 @@ class DealCalculatorTest {
         assertThat(r.withinRules()).isTrue();
         assertThat(r.meterFactor()).isEqualTo(1.0);
         assertThat(r.ratesText()).isEqualTo("We pay 75% of market value in cash (82% for PSA 10 / BGS Black Label, "
-                + "77% for near mint, 70% for sealed product), or 80% in store credit toward cards in our shop.");
+                + "77% for near mint, 70% for sealed product), or 80% in store credit toward cards in our shop, never less than the cash rate.");
     }
 
     @Test
@@ -179,6 +179,17 @@ class DealCalculatorTest {
         assertThat(calculator.unitCashOffer(nm, LineStatus.NEEDS_REVIEW, rules)).isNull();
         assertThat(calculator.calculate(new DealCalculator.Input(DealType.SELL, List.of(psa9), Map.of(5L, LineStatus.ELIGIBLE),
                 Map.of(), null, 0, null)).ratesText()).contains("78% for PSA 9", "80% for CGC 10");
+    }
+
+    @Test
+    @DisplayName("Store credit is never worth less than cash: a PSA 10 gets its 82% cash rate in credit too")
+    void creditNeverBelowCash() {
+        LineFacts psa10 = new LineFacts(8, false, "RESOLVED", "Pokemon", "UNKNOWN", 1, new BigDecimal("100.00"),
+                BigDecimal.ONE, false, "x-4", "PSA 10", "GRADED");
+        DealCalculator.Result r = calculator.calculate(new DealCalculator.Input(DealType.SELL, List.of(psa10),
+                Map.of(8L, LineStatus.ELIGIBLE), Map.of(), null, 0, null));
+        assertThat(r.cashOfferUsd()).isEqualByComparingTo("82.00");
+        assertThat(r.tradeCreditUsd()).isEqualByComparingTo("82.00");
     }
 
     @Test

@@ -182,11 +182,12 @@ public class DealCalculator {
 
     /**
      * Store-credit rate for a line: the trade rate (80%), except played and damaged cards, which get their
-     * cash rate plus the same trade bonus (trade rate minus base cash rate), capped at the trade rate.
+     * cash rate plus the same trade bonus (trade rate minus base cash rate), capped at the trade rate. Credit is
+     * never worth less than cash, so PSA 10s (82% cash) get 82% in credit too.
      */
     static BigDecimal creditRate(LineFacts line, BigDecimal cashRate, BigDecimal tradeRate, BigDecimal baseRate) {
         if (!CONDITION_CATEGORIES.containsValue(categoryFor(line))) {
-            return tradeRate;
+            return tradeRate.max(cashRate);
         }
         BigDecimal bonus = tradeRate.subtract(baseRate).max(BigDecimal.ZERO);
         return cashRate.add(bonus).min(tradeRate);
@@ -248,6 +249,7 @@ public class DealCalculator {
         BigDecimal bonus = tradeRate.subtract(base).max(BigDecimal.ZERO);
         return "We pay " + pct(base) + " of market value in cash" + (extras.isEmpty() ? "" : " (" + String.join(", ", extras) + ")")
                 + ", or " + pct(tradeRate) + " in store credit toward cards in our shop"
+                + (rules.stream().anyMatch(r -> r.getRate().compareTo(tradeRate) > 0) ? ", never less than the cash rate" : "")
                 + (playedTiers && bonus.signum() > 0 ? " (played and damaged cards: their cash rate plus " + pct(bonus) + ")" : "")
                 + ".";
     }
