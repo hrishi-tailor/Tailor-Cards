@@ -4,5 +4,6 @@ package com.tailorcards.api.ledger;
 public enum EntrySource {
     MANUAL,
     CSV_IMPORT,
-    SHOW_MODE
+    SHOW_MODE,
+    WEBSITE
 }

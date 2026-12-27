@@ -15,6 +15,8 @@ public interface LedgerLotRepository extends JpaRepository<LedgerLot, Long> {
 
     List<LedgerLot> findAllByOrderByIdDesc();
 
+    List<LedgerLot> findByCardRefAndKind(String cardRef, ItemKind kind);
+
     /** Locks the lot row so two sales recorded at once can't both take its last units. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from LedgerLot l where l.id = :id")

@@ -18,6 +18,8 @@ import com.tailorcards.api.entity.CartItem;
 import com.tailorcards.api.entity.Order;
 import com.tailorcards.api.entity.Product;
 import com.tailorcards.api.entity.StockHold;
+import com.tailorcards.api.ledger.ItemKind;
+import com.tailorcards.api.orders.OrderLedgerRecorder;
 import com.tailorcards.api.repository.CartItemRepository;
 import com.tailorcards.api.repository.OrderRepository;
 import com.tailorcards.api.repository.ProductRepository;
@@ -84,6 +86,7 @@ public class StripeCheckoutService {
     private final OrderRepository orderRepository;
     private final StockHoldRepository stockHoldRepository;
     private final OrderNotifier orderNotifier;
+    private final OrderLedgerRecorder ledgerRecorder;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -94,13 +97,15 @@ public class StripeCheckoutService {
             CartItemRepository cartItemRepository,
             OrderRepository orderRepository,
             StockHoldRepository stockHoldRepository,
-            OrderNotifier orderNotifier
+            OrderNotifier orderNotifier,
+            OrderLedgerRecorder ledgerRecorder
     ) {
         this.productRepository = productRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.stockHoldRepository = stockHoldRepository;
         this.orderNotifier = orderNotifier;
+        this.ledgerRecorder = ledgerRecorder;
     }
 
     public CheckoutSessionResponse createCheckoutSession(CheckoutSessionRequest request) {
@@ -355,6 +360,7 @@ public class StripeCheckoutService {
         holds.stream().filter(h -> h.getUnitPrice() != null).forEach(h -> unitPrices.put(h.getProductId(), h.getUnitPrice()));
 
         List<String> items = new ArrayList<>();
+        List<OrderLedgerRecorder.SoldItem> sold = new ArrayList<>();
         int unitsBought = 0;
         int unitsMissing = 0;
         BigDecimal missingValue = BigDecimal.ZERO; // null once a missing item's price is unknown
@@ -375,6 +381,8 @@ public class StripeCheckoutService {
             }
             if (product != null) {
                 decrementStock(product, wanted);
+                sold.add(new OrderLedgerRecorder.SoldItem(product.getId(), product.getPokemontcgId(), kindOf(product),
+                        wanted - missing, unitPrices.get(product.getId())));
                 log.info("Sold {} of product #{} ({})", wanted - missing, product.getId(), product.getName());
             }
         }
@@ -427,6 +435,14 @@ public class StripeCheckoutService {
         orderRepository.save(order);
         log.info("Recorded sale in Order #{} for Stripe session {}", order.getId(), sessionId);
         orderNotifier.orderSaved(order);
+        ledgerRecorder.recordAfterCommit(order.getId(), sold);
+    }
+
+    private static ItemKind kindOf(Product product) {
+        if (product.getGrading() != null && !product.getGrading().isBlank()) {
+            return ItemKind.GRADED;
+        }
+        return "Sealed".equalsIgnoreCase(product.getCondition()) ? ItemKind.SEALED : ItemKind.SINGLE;
     }
 
     /**

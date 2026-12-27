@@ -12,6 +12,7 @@ import { AdminLoginPage } from './components/AdminLoginPage'
 import { ListingGenerator } from './components/ListingGenerator'
 import { AdminProducts } from './components/AdminProducts'
 import { AdminLedger } from './components/AdminLedger'
+import { AdminOrders } from './components/AdminOrders'
 import { ShowMode } from './components/ShowMode'
 import { SellRoute } from './components/SellRoute'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -77,6 +78,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <AdminLedger />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/orders"
+            element={
+              <ProtectedRoute>
+                <AdminOrders />
               </ProtectedRoute>
             }
           />
