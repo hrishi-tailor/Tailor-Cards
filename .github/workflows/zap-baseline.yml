@@ -35,10 +35,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: temurin
           cache: maven
 
@@ -60,6 +60,9 @@ jobs:
           nohup java -jar target/api-*.jar > backend.log 2>&1 &
           for _ in $(seq 1 60); do curl -fs http://localhost:8080/api/products > /dev/null && break; sleep 2; done
           curl -fsS http://localhost:8080/api/products > /dev/null
+          # ZAP passes on error pages, so make sure the API docs it scans really load
+          curl -fsS http://localhost:8080/swagger-ui/index.html > /dev/null
+          curl -fsS http://localhost:8080/swagger-ui/swagger-ui-bundle.js > /dev/null
 
       - name: Build and serve the frontend with the production headers
         working-directory: frontend
