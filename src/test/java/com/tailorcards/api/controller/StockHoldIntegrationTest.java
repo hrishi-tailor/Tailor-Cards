@@ -1,10 +1,14 @@
 package com.tailorcards.api.controller;
 
+import com.stripe.model.Refund;
 import com.stripe.model.checkout.Session;
+import com.stripe.net.RequestOptions;
+import com.stripe.param.RefundCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.tailorcards.api.dto.CheckoutSessionRequest;
 import com.tailorcards.api.entity.CartItem;
 import com.tailorcards.api.entity.Category;
+import com.tailorcards.api.entity.Order;
 import com.tailorcards.api.entity.Product;
 import com.tailorcards.api.entity.StockHold;
 import com.tailorcards.api.exception.StockConflictException;
@@ -28,6 +32,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -72,7 +77,7 @@ class StockHoldIntegrationTest {
         try (MockedStatic<Session> stripe = mockStatic(Session.class)) {
             start(stripe, "buyer-qty", "cs_qty");
         }
-        checkout.processCompletedCheckout(paid("cs_qty", "buyer-qty", card));
+        checkout.processCompletedCheckout(paid("cs_qty", "buyer-qty", card, 12000L));
 
         assertThat(products.findById(card.getId()).orElseThrow().getStock()).isEqualTo(1);
         assertThat(holds.findByStripeSessionId("cs_qty")).isEmpty();
@@ -99,20 +104,78 @@ class StockHoldIntegrationTest {
     }
 
     @Test
-    @DisplayName("Paid, but the card was sold elsewhere meanwhile: the order is flagged for a refund")
-    void conflictIsFlagged() {
+    @DisplayName("Paid, but the card was sold elsewhere meanwhile: the buyer is refunded in full, once")
+    void fullRefund() {
         Product card = product(1);
         cart("buyer-late", card, 1);
         try (MockedStatic<Session> stripe = mockStatic(Session.class)) {
             start(stripe, "buyer-late", "cs_late");
         }
-        card.setStock(0);
-        card.setStatus("SOLD");
+        setStock(card, 0);
+        try (MockedStatic<Refund> refunds = mockStatic(Refund.class)) {
+            Session session = paid("cs_late", "buyer-late", card, 6000L);
+            checkout.processCompletedCheckout(session);
+            checkout.processCompletedCheckout(session);
+            refunds.verify(() -> Refund.create(argThat((RefundCreateParams p) -> p.getAmount() == 6000L
+                    && "pi_test".equals(p.getPaymentIntent())), any(RequestOptions.class)));
+        }
+        Order order = orders.findByStripeSessionId("cs_late").orElseThrow();
+        assertThat(order.getStatus()).isEqualTo("REFUNDED");
+        assertThat(order.getRefundedAmount()).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    @DisplayName("One of two copies gone: only the missing one is refunded, at the price paid")
+    void partialRefund() {
+        Product card = product(2);
+        cart("buyer-part", card, 2);
+        try (MockedStatic<Session> stripe = mockStatic(Session.class)) {
+            start(stripe, "buyer-part", "cs_part");
+        }
+        card.setPrice(new BigDecimal("99.00"));
+        setStock(card, 1);
+        try (MockedStatic<Refund> refunds = mockStatic(Refund.class)) {
+            checkout.processCompletedCheckout(paid("cs_part", "buyer-part", card, 12000L));
+            refunds.verify(() -> Refund.create(argThat((RefundCreateParams p) -> p.getAmount() == 6000L), any(RequestOptions.class)));
+        }
+        Order order = orders.findByStripeSessionId("cs_part").orElseThrow();
+        assertThat(order.getStatus()).isEqualTo("PARTLY_REFUNDED");
+        assertThat(order.getItems()).contains("2 x Hold test card").contains("1 already sold");
+    }
+
+    @Test
+    @DisplayName("If Stripe refuses the refund, the order is flagged so it can be refunded by hand")
+    void failedRefundIsFlagged() {
+        Product card = product(1);
+        cart("buyer-fail", card, 1);
+        try (MockedStatic<Session> stripe = mockStatic(Session.class)) {
+            start(stripe, "buyer-fail", "cs_fail");
+        }
+        setStock(card, 0);
+        try (MockedStatic<Refund> refunds = mockStatic(Refund.class)) {
+            refunds.when(() -> Refund.create(any(RefundCreateParams.class), any(RequestOptions.class)))
+                    .thenThrow(new com.stripe.exception.ApiConnectionException("down"));
+            checkout.processCompletedCheckout(paid("cs_fail", "buyer-fail", card, 6000L));
+        }
+        Order order = orders.findByStripeSessionId("cs_fail").orElseThrow();
+        assertThat(order.getStatus()).isEqualTo("PAID_STOCK_CONFLICT");
+        assertThat(order.getRefundedAmount()).isNull();
+    }
+
+    @Test
+    @DisplayName("A session whose money hasn't arrived yet isn't recorded as an order")
+    void unpaidSessionWaits() {
+        Session session = mock(Session.class);
+        when(session.getId()).thenReturn("cs_unpaid");
+        when(session.getPaymentStatus()).thenReturn("unpaid");
+        checkout.processCompletedCheckout(session);
+        assertThat(orders.findByStripeSessionId("cs_unpaid")).isEmpty();
+    }
+
+    private void setStock(Product card, int stock) {
+        card.setStock(stock);
+        card.setStatus(stock == 0 ? "SOLD" : "AVAILABLE");
         products.saveAndFlush(card);
-
-        checkout.processCompletedCheckout(paid("cs_late", "buyer-late", card));
-
-        assertThat(orders.findByStripeSessionId("cs_late").orElseThrow().getStatus()).isEqualTo("PAID_STOCK_CONFLICT");
     }
 
     private void start(MockedStatic<Session> stripe, String cartId, String sessionId) {
@@ -123,10 +186,12 @@ class StockHoldIntegrationTest {
         checkout.createCheckoutSession(new CheckoutSessionRequest(cartId, null));
     }
 
-    private static Session paid(String sessionId, String cartId, Product card) {
+    private static Session paid(String sessionId, String cartId, Product card, long cents) {
         Session session = mock(Session.class);
         when(session.getId()).thenReturn(sessionId);
         when(session.getMetadata()).thenReturn(Map.of("cartId", cartId, "productIds", String.valueOf(card.getId())));
+        when(session.getAmountTotal()).thenReturn(cents);
+        when(session.getPaymentIntent()).thenReturn("pi_test");
         return session;
     }
 

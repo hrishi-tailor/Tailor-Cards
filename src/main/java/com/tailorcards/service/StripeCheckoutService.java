@@ -5,9 +5,12 @@ import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.EventDataObjectDeserializer;
+import com.stripe.model.Refund;
 import com.stripe.model.StripeObject;
 import com.stripe.model.checkout.Session;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
+import com.stripe.param.RefundCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.tailorcards.api.dto.CheckoutSessionRequest;
 import com.tailorcards.api.dto.CheckoutSessionResponse;
@@ -40,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Transactional
@@ -53,7 +57,11 @@ public class StripeCheckoutService {
     private static final Duration HOLD_GRACE = Duration.ofMinutes(10);
 
     static final String STATUS_PAID = "PAID";
-    /** Paid, but the stock was gone (e.g. sold in person meanwhile): needs a refund or a replacement. */
+    /** Everything bought was already gone, and the buyer got all their money back. */
+    static final String STATUS_REFUNDED = "REFUNDED";
+    /** Some of it was gone and was refunded; the rest still ships. */
+    static final String STATUS_PARTLY_REFUNDED = "PARTLY_REFUNDED";
+    /** Paid, but the stock was gone (e.g. sold in person meanwhile) and the automatic refund failed: refund by hand. */
     static final String STATUS_PAID_STOCK_CONFLICT = "PAID_STOCK_CONFLICT";
 
     @Value("${stripe.secret-key:}")
@@ -75,6 +83,7 @@ public class StripeCheckoutService {
     private final CartItemRepository cartItemRepository;
     private final OrderRepository orderRepository;
     private final StockHoldRepository stockHoldRepository;
+    private final OrderNotifier orderNotifier;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -84,12 +93,14 @@ public class StripeCheckoutService {
             ProductRepository productRepository,
             CartItemRepository cartItemRepository,
             OrderRepository orderRepository,
-            StockHoldRepository stockHoldRepository
+            StockHoldRepository stockHoldRepository,
+            OrderNotifier orderNotifier
     ) {
         this.productRepository = productRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.stockHoldRepository = stockHoldRepository;
+        this.orderNotifier = orderNotifier;
     }
 
     public CheckoutSessionResponse createCheckoutSession(CheckoutSessionRequest request) {
@@ -116,6 +127,7 @@ public class StripeCheckoutService {
         // Validate price and availability against the database (never trust client amounts)
         List<SessionCreateParams.LineItem> lineItems = new ArrayList<>();
         List<Long> verifiedProductIds = new ArrayList<>();
+        Map<Long, BigDecimal> unitPrices = new TreeMap<>();
 
         for (CartItemSnapshot item : items) {
             Product product = productRepository.findById(item.productId())
@@ -138,6 +150,7 @@ public class StripeCheckoutService {
             }
 
             verifiedProductIds.add(product.getId());
+            unitPrices.put(product.getId(), product.getPrice());
 
             // Unit amount in CAD cents (price * 100)
             long unitAmountCents = product.getPrice().multiply(BigDecimal.valueOf(100)).longValue();
@@ -217,6 +230,7 @@ public class StripeCheckoutService {
             requiredQuantities.forEach((productId, quantity) -> stockHoldRepository.save(StockHold.builder()
                     .productId(productId)
                     .quantity(quantity)
+                    .unitPrice(unitPrices.get(productId))
                     .cartSessionId(cartId)
                     .stripeSessionId(session.getId())
                     .expiresAt(sessionExpiresAt.plus(HOLD_GRACE))
@@ -268,7 +282,8 @@ public class StripeCheckoutService {
         }
 
         if (event != null) {
-            if ("checkout.session.completed".equals(event.getType())) {
+            if ("checkout.session.completed".equals(event.getType())
+                    || "checkout.session.async_payment_succeeded".equals(event.getType())) {
                 EventDataObjectDeserializer dataObjectDeserializer = event.getDataObjectDeserializer();
                 Session session = null;
                 if (dataObjectDeserializer.getObject().isPresent()) {
@@ -297,6 +312,10 @@ public class StripeCheckoutService {
         String sessionId = session != null ? session.getId() : null;
         if (sessionId != null && sessionId.startsWith("demo_")) {
             log.info("Demo session {} ignored in processCompletedCheckout: stock and orders are never altered for demo checkouts.", sessionId);
+            return;
+        }
+        if (session != null && "unpaid".equals(session.getPaymentStatus())) {
+            log.info("Stripe session {} finished but the money hasn't arrived yet: waiting for async_payment_succeeded.", sessionId);
             return;
         }
         if (sessionId != null && orderRepository.existsByStripeSessionId(sessionId)) {
@@ -332,18 +351,31 @@ public class StripeCheckoutService {
             productIds.forEach(id -> purchased.merge(id, 1, Integer::sum));
         }
 
-        boolean stockConflict = false;
+        Map<Long, BigDecimal> unitPrices = new TreeMap<>();
+        holds.stream().filter(h -> h.getUnitPrice() != null).forEach(h -> unitPrices.put(h.getProductId(), h.getUnitPrice()));
+
+        List<String> items = new ArrayList<>();
+        int unitsBought = 0;
+        int unitsMissing = 0;
+        BigDecimal missingValue = BigDecimal.ZERO; // null once a missing item's price is unknown
         for (Map.Entry<Long, Integer> entry : purchased.entrySet()) {
+            int wanted = entry.getValue();
             Product product = productRepository.lockById(entry.getKey()).orElse(null);
             int available = product == null || product.getStock() == null ? 0 : product.getStock();
-            if (available < entry.getValue()) {
-                stockConflict = true;
-                log.error("Stripe session {} paid for {} of product #{} but only {} left: refund or replace it",
-                        sessionId, entry.getValue(), entry.getKey(), available);
+            int missing = Math.max(0, wanted - available);
+            unitsBought += wanted;
+            items.add(wanted + " x " + (product == null ? "deleted product" : product.getName()) + " (#" + entry.getKey() + ")"
+                    + (missing > 0 ? ", " + missing + " already sold" : ""));
+            if (missing > 0) {
+                unitsMissing += missing;
+                BigDecimal unitPrice = unitPrices.get(entry.getKey());
+                missingValue = missingValue == null || unitPrice == null ? null
+                        : missingValue.add(unitPrice.multiply(BigDecimal.valueOf(missing)));
+                log.error("Stripe session {} paid for {} of product #{} but only {} left", sessionId, wanted, entry.getKey(), available);
             }
             if (product != null) {
-                decrementStock(product, entry.getValue());
-                log.info("Sold {} of product #{} ({})", entry.getValue(), product.getId(), product.getName());
+                decrementStock(product, wanted);
+                log.info("Sold {} of product #{} ({})", wanted - missing, product.getId(), product.getName());
             }
         }
         stockHoldRepository.deleteAll(holds);
@@ -369,13 +401,24 @@ public class StripeCheckoutService {
 
         String currency = session.getCurrency() != null ? session.getCurrency().toUpperCase() : "CAD";
 
+        String status = STATUS_PAID;
+        BigDecimal refunded = null;
+        if (unitsMissing > 0) {
+            boolean everything = unitsMissing == unitsBought;
+            refunded = refundMissing(session, everything ? amountTotal : missingValue, amountTotal);
+            status = refunded == null ? STATUS_PAID_STOCK_CONFLICT : everything ? STATUS_REFUNDED : STATUS_PARTLY_REFUNDED;
+        }
+
         Order order = Order.builder()
                 .stripeSessionId(sessionId)
                 .customerEmail(customerEmail)
                 .customerName(customerName)
                 .amountTotal(amountTotal)
                 .currency(currency)
-                .status(stockConflict ? STATUS_PAID_STOCK_CONFLICT : STATUS_PAID)
+                .status(status)
+                .items(truncate(String.join("\n", items), 2000))
+                .shippingAddress(shippingAddress(session))
+                .refundedAmount(refunded)
                 .cartSessionId(cartId)
                 .productIds(productIdsStr)
                 .createdAt(LocalDateTime.now())
@@ -383,6 +426,49 @@ public class StripeCheckoutService {
 
         orderRepository.save(order);
         log.info("Recorded sale in Order #{} for Stripe session {}", order.getId(), sessionId);
+        orderNotifier.orderSaved(order);
+    }
+
+    /**
+     * Refunds what the buyer paid for items that were already gone. Returns the amount, or null if it must be done by
+     * hand. The idempotency key means a repeated webhook can't refund twice.
+     */
+    private BigDecimal refundMissing(Session session, BigDecimal amount, BigDecimal paid) {
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(paid) > 0 || session.getPaymentIntent() == null) {
+            return null;
+        }
+        try {
+            Stripe.apiKey = resolveStripeApiKey();
+            Refund.create(
+                    RefundCreateParams.builder()
+                            .setPaymentIntent(session.getPaymentIntent())
+                            .setAmount(amount.movePointRight(2).longValueExact())
+                            .putMetadata("reason", "Item already sold")
+                            .build(),
+                    RequestOptions.builder().setIdempotencyKey("stock-conflict-" + session.getId()).build());
+            log.warn("Refunded {} for Stripe session {}: items already sold", amount, session.getId());
+            return amount;
+        } catch (StripeException | ArithmeticException e) {
+            log.error("Automatic refund failed for Stripe session {}: {}", session.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private static String shippingAddress(Session session) {
+        var collected = session.getCollectedInformation();
+        var shipping = collected == null ? null : collected.getShippingDetails();
+        var address = shipping == null ? null : shipping.getAddress();
+        if (address == null) {
+            return null;
+        }
+        String cityLine = Stream.of(address.getCity(), address.getState(), address.getPostalCode())
+                .filter(part -> part != null && !part.isBlank()).collect(Collectors.joining(" "));
+        return truncate(Stream.of(shipping.getName(), address.getLine1(), address.getLine2(), cityLine, address.getCountry())
+                .filter(part -> part != null && !part.isBlank()).collect(Collectors.joining("\n")), 1000);
+    }
+
+    private static String truncate(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
     }
 
     public String resolveSuccessUrl() {
