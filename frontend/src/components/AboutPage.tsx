@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './Home.css'
 
 const FEATURES: { title: string; body: string }[] = [
@@ -22,6 +23,7 @@ const FEATURES: { title: string; body: string }[] = [
 
 /** /about: the story behind the shop and what the website does, for customers and curious visitors. */
 export function AboutPage() {
+  usePageMeta('Our story', { path: '/about' })
   return (
     <div className="tc-home tc-about">
       <section className="tc-home-block">

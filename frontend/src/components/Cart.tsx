@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { createCheckoutSession, executeDemoCheckout } from '../api/cartApi'
@@ -6,6 +7,7 @@ import { fetchDemoStatus } from '../api/buylistApi'
 import './Cart.css'
 
 export function Cart() {
+  usePageMeta('Your cart', { index: false })
   const navigate = useNavigate()
   const { cart, loading, error, removeFromCart } = useCart()
   const [removingId, setRemovingId] = useState<number | null>(null)
