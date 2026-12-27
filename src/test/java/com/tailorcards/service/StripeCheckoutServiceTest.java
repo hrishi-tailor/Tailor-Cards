@@ -45,11 +45,14 @@ class StripeCheckoutServiceTest {
     @Mock
     private StockHoldRepository stockHoldRepository;
 
+    @Mock
+    private OrderNotifier orderNotifier;
+
     private StripeCheckoutService stripeCheckoutService;
 
     @BeforeEach
     void setUp() {
-        stripeCheckoutService = new StripeCheckoutService(productRepository, cartItemRepository, orderRepository, stockHoldRepository);
+        stripeCheckoutService = new StripeCheckoutService(productRepository, cartItemRepository, orderRepository, stockHoldRepository, orderNotifier);
         ReflectionTestUtils.setField(stripeCheckoutService, "secretKey", "");
         ReflectionTestUtils.setField(stripeCheckoutService, "webhookSecret", "");
         ReflectionTestUtils.setField(stripeCheckoutService, "frontendUrl", "https://tailorcards.com");

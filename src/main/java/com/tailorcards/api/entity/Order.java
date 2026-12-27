@@ -53,6 +53,16 @@ public class Order {
     @Column(name = "product_ids", length = 1000)
     private String productIds;
 
+    /** One line per product, e.g. "2 x Mewtwo (#16)". */
+    @Column(name = "items", length = 2000)
+    private String items;
+
+    @Column(name = "shipping_address", length = 1000)
+    private String shippingAddress;
+
+    @Column(name = "refunded_amount", precision = 10, scale = 2)
+    private BigDecimal refundedAmount;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
