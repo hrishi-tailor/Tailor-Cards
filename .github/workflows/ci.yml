@@ -8,16 +8,16 @@ on:
 
 jobs:
   backend:
-    name: Spring Boot Backend (Java 21)
+    name: Spring Boot Backend (Java 25)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
 

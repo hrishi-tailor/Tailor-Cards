@@ -12,7 +12,7 @@ export function TrackLookup() {
     // Accept the bare code or a pasted tracking link
     const token = code.trim().split('/').filter(Boolean).pop() ?? ''
     if (!token) {
-      setError('Enter the tracking code from your receipt email.')
+      setError('Enter the tracking code you got when you submitted your list.')
       return
     }
     navigate(`/sell/track/${encodeURIComponent(token)}`)
@@ -22,7 +22,7 @@ export function TrackLookup() {
     <section className="tc-track-lookup tc-wrap">
       <span className="tc-eyebrow">Track a submission</span>
       <h1>Check on your cards</h1>
-      <p>Enter the tracking code from the receipt we emailed when you submitted your list.</p>
+      <p>Enter the tracking code you got when you submitted your list.</p>
       <form onSubmit={submit} noValidate>
         <label htmlFor="tc-track-code" className="tc-sr-only">Tracking code</label>
         <input id="tc-track-code" value={code} placeholder="Tracking code or link" autoComplete="off"

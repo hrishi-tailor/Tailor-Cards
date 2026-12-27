@@ -186,7 +186,7 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
             Price history chart is hidden for graded and sealed products
           </h4>
           <p className="tc-mono" style={{ fontSize: '13px', color: '#94a3b8', maxWidth: '480px', margin: '0 auto', lineHeight: '1.6' }}>
-            Live market price history tracks <strong>raw card market prices</strong> from TCGplayer via pokemontcg.io. Graded cards (PSA/BGS) and sealed boxes are priced via manual inventory valuation.
+            Live market price history tracks <strong>raw card market prices</strong> from TCGplayer. Graded cards (PSA/BGS) and sealed boxes are priced via manual inventory valuation.
           </p>
         </div>
       </div>
@@ -432,7 +432,7 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
       <div className="tc-tracker-footer">
         <div className="tc-footer-item">
           <span className="tc-footer-label tc-mono">DATA SOURCE:</span>
-          <span className="tc-footer-val tc-mono">{data?.sourceLabel || 'TCGplayer raw market price via pokemontcg.io, converted to CAD'}</span>
+          <span className="tc-footer-val tc-mono">{data?.sourceLabel || 'TCGplayer market price, converted to CAD'}</span>
         </div>
         <div className="tc-footer-item">
           <span className="tc-footer-label tc-mono">HISTORY STATUS:</span>

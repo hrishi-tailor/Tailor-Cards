@@ -4,7 +4,7 @@ import './Home.css'
 const FEATURES: { title: string; body: string }[] = [
   {
     title: 'Shop with confidence',
-    body: "Every card is photographed in hand, so you see the exact one you'll receive. Payment goes through Stripe, and stock is checked twice during checkout, so the same card can never be sold to two people.",
+    body: "Every card is photographed in hand, so you see the exact one you'll receive. Payment goes through Stripe, and a card is set aside for you while you pay, so nobody else can check out with it.",
   },
   {
     title: 'An offer in seconds',
