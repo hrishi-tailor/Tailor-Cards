@@ -26,7 +26,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class PriceHistoryService {
 
-    public static final String REAL_SOURCE_LABEL = "TCGplayer market price via pokemontcg.io, converted to CAD";
+    public static final String REAL_SOURCE_LABEL = "TCGplayer market price, converted to CAD";
     public static final String SAMPLE_SOURCE_LABEL = "Sample data (simulated market model)";
 
     private final ProductRepository productRepository;

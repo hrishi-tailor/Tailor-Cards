@@ -45,7 +45,7 @@ public record PriceHistoryResponse(
     @Schema(description = "Percentage change over the period (+/- %)", example = "7.09")
     Double changePercentage,
 
-    @Schema(description = "Attribution label for market price data source", example = "TCGplayer market price via pokemontcg.io, converted to CAD")
+    @Schema(description = "Attribution label for market price data source", example = "TCGplayer market price, converted to CAD")
     String sourceLabel,
 
     @Schema(description = "Whether the data points are synthetic sample data", example = "false")

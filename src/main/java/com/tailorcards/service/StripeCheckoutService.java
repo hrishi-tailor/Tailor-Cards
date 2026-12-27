@@ -14,9 +14,11 @@ import com.tailorcards.api.dto.CheckoutSessionResponse;
 import com.tailorcards.api.entity.CartItem;
 import com.tailorcards.api.entity.Order;
 import com.tailorcards.api.entity.Product;
+import com.tailorcards.api.entity.StockHold;
 import com.tailorcards.api.repository.CartItemRepository;
 import com.tailorcards.api.repository.OrderRepository;
 import com.tailorcards.api.repository.ProductRepository;
+import com.tailorcards.api.repository.StockHoldRepository;
 import com.tailorcards.api.exception.StockConflictException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
@@ -30,12 +32,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,6 +46,15 @@ import java.util.stream.Collectors;
 public class StripeCheckoutService {
 
     private static final Logger log = LoggerFactory.getLogger(StripeCheckoutService.class);
+
+    /** How long a buyer has to pay. Stripe's minimum is 30 minutes; the extra minute covers clock differences. */
+    private static final Duration SESSION_LIFETIME = Duration.ofMinutes(31);
+    /** Holds outlive the session, so a payment made in its last seconds still finds its stock when the webhook lands. */
+    private static final Duration HOLD_GRACE = Duration.ofMinutes(10);
+
+    static final String STATUS_PAID = "PAID";
+    /** Paid, but the stock was gone (e.g. sold in person meanwhile): needs a refund or a replacement. */
+    static final String STATUS_PAID_STOCK_CONFLICT = "PAID_STOCK_CONFLICT";
 
     @Value("${stripe.secret-key:}")
     private String secretKey;
@@ -62,6 +74,7 @@ public class StripeCheckoutService {
     private final ProductRepository productRepository;
     private final CartItemRepository cartItemRepository;
     private final OrderRepository orderRepository;
+    private final StockHoldRepository stockHoldRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -70,23 +83,13 @@ public class StripeCheckoutService {
     public StripeCheckoutService(
             ProductRepository productRepository,
             CartItemRepository cartItemRepository,
-            OrderRepository orderRepository
-    ) {
-        this.productRepository = productRepository;
-        this.cartItemRepository = cartItemRepository;
-        this.orderRepository = orderRepository;
-    }
-
-    public StripeCheckoutService(
-            ProductRepository productRepository,
-            CartItemRepository cartItemRepository,
             OrderRepository orderRepository,
-            EntityManager entityManager
+            StockHoldRepository stockHoldRepository
     ) {
         this.productRepository = productRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
-        this.entityManager = entityManager;
+        this.stockHoldRepository = stockHoldRepository;
     }
 
     public CheckoutSessionResponse createCheckoutSession(CheckoutSessionRequest request) {
@@ -187,29 +190,37 @@ public class StripeCheckoutService {
                 .setShippingAddressCollection(
                         SessionCreateParams.ShippingAddressCollection.builder()
                                 .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.CA)
-                                .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.US)
                                 .build()
                 )
                 .setBillingAddressCollection(SessionCreateParams.BillingAddressCollection.REQUIRED);
 
-        SessionCreateParams params = paramsBuilder.build();
+        Instant sessionExpiresAt = Instant.now().plus(SESSION_LIFETIME);
+        SessionCreateParams params = paramsBuilder.setExpiresAt(sessionExpiresAt.getEpochSecond()).build();
 
-        // Final stock re-validation against current DB state right before calling Stripe
-        Map<Long, Integer> requiredQuantities = new LinkedHashMap<>();
+        // Lowest id first, so two checkouts sharing products can't deadlock on the row locks
+        Map<Long, Integer> requiredQuantities = new TreeMap<>();
         for (CartItemSnapshot item : items) {
-            int qty = item.quantity() > 0 ? item.quantity() : 1;
-            requiredQuantities.merge(item.productId(), qty, Integer::sum);
-        }
-        for (Map.Entry<Long, Integer> entry : requiredQuantities.entrySet()) {
-            validateStock(entry.getKey(), entry.getValue());
+            requiredQuantities.merge(item.productId(), Math.max(1, item.quantity()), Integer::sum);
         }
 
         Stripe.apiKey = resolveStripeApiKey();
         try {
+            requiredQuantities.keySet().forEach(productRepository::lockById);
+            releaseEarlierCheckout(cartId);
+            // Final check against current stock, less what other buyers are paying for right now
+            requiredQuantities.forEach(this::validateStock);
+
             Session session = Session.create(params);
             if (session == null || session.getUrl() == null || session.getUrl().isBlank()) {
                 throw new IllegalStateException("Stripe session was created without a checkout URL.");
             }
+            requiredQuantities.forEach((productId, quantity) -> stockHoldRepository.save(StockHold.builder()
+                    .productId(productId)
+                    .quantity(quantity)
+                    .cartSessionId(cartId)
+                    .stripeSessionId(session.getId())
+                    .expiresAt(sessionExpiresAt.plus(HOLD_GRACE))
+                    .build()));
             return new CheckoutSessionResponse(session.getUrl(), session.getId());
         } catch (StripeException e) {
             log.error("Stripe API error creating checkout session: {}", e.getMessage(), e);
@@ -217,18 +228,43 @@ public class StripeCheckoutService {
         }
     }
 
-    public void handleWebhook(String payload, String sigHeader) {
-        Event event = null;
-        if (webhookSecret != null && !webhookSecret.isBlank() && !"whsec_placeholder".equals(webhookSecret)) {
-            try {
-                event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
-            } catch (SignatureVerificationException e) {
-                log.error("Stripe webhook signature verification failed: {}", e.getMessage());
-                throw new IllegalArgumentException("Invalid Stripe signature: " + e.getMessage());
-            } catch (Exception e) {
-                log.error("Stripe webhook error: {}", e.getMessage());
-                throw new IllegalArgumentException("Webhook error: " + e.getMessage());
+    /**
+     * A buyer who goes back and checks out again gets a new Stripe page. Close the old one first, so it can't be
+     * paid as well, and give its stock back.
+     */
+    private void releaseEarlierCheckout(String cartId) throws StripeException {
+        if (cartId == null || cartId.isBlank()) {
+            return;
+        }
+        List<StockHold> earlier = stockHoldRepository.findByCartSessionIdAndExpiresAtAfter(cartId, Instant.now());
+        for (String sessionId : earlier.stream().map(StockHold::getStripeSessionId).distinct().toList()) {
+            Session session = Session.retrieve(sessionId);
+            if ("complete".equals(session.getStatus())) {
+                throw new StockConflictException("This cart has already been paid for.");
             }
+            if ("open".equals(session.getStatus())) {
+                session.expire();
+            }
+        }
+        stockHoldRepository.deleteAll(earlier);
+        stockHoldRepository.flush();
+    }
+
+    public void handleWebhook(String payload, String sigHeader) {
+        if (webhookSecret == null || webhookSecret.isBlank() || "whsec_placeholder".equals(webhookSecret)) {
+            // An error makes Stripe retry and show the failure; accepting the event would lose a paid order
+            log.error("Stripe webhook received but STRIPE_WEBHOOK_SECRET is not set");
+            throw new IllegalStateException("Stripe webhook secret is not configured.");
+        }
+        Event event;
+        try {
+            event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
+        } catch (SignatureVerificationException e) {
+            log.error("Stripe webhook signature verification failed: {}", e.getMessage());
+            throw new IllegalArgumentException("Invalid Stripe signature: " + e.getMessage());
+        } catch (Exception e) {
+            log.error("Stripe webhook error: {}", e.getMessage());
+            throw new IllegalArgumentException("Webhook error: " + e.getMessage());
         }
 
         if (event != null) {
@@ -244,14 +280,13 @@ public class StripeCheckoutService {
                 if (session == null) {
                     try {
                         session = (Session) dataObjectDeserializer.deserializeUnsafe();
-                    } catch (Exception ignored) {}
+                    } catch (Exception e) {
+                        // Fail so Stripe retries: accepting it would lose a paid order
+                        log.error("Could not read the session in Stripe event {}: {}", event.getId(), e.getMessage());
+                        throw new IllegalStateException("Unreadable checkout.session.completed event.", e);
+                    }
                 }
-
-                if (session != null) {
-                    processCompletedCheckout(session);
-                } else {
-                    log.error("Could not deserialize Session from checkout.session.completed event");
-                }
+                processCompletedCheckout(session);
             } else {
                 log.info("Received Stripe event: {}", event.getType());
             }
@@ -289,13 +324,29 @@ public class StripeCheckoutService {
             }
         }
 
-        // Mark purchased products as SOLD in database and set stock to 0
-        for (Long pId : productIds) {
-            productRepository.findById(pId).ifPresent(product -> {
-                decrementStock(product, 1);
-                log.info("Marked product #{} ({}) as SOLD", product.getId(), product.getName());
-            });
+        // The holds record what was paid for, with quantities. Sessions from before holds existed only list product ids
+        Map<Long, Integer> purchased = new TreeMap<>();
+        List<StockHold> holds = stockHoldRepository.findByStripeSessionId(sessionId);
+        holds.forEach(h -> purchased.merge(h.getProductId(), h.getQuantity(), Integer::sum));
+        if (purchased.isEmpty()) {
+            productIds.forEach(id -> purchased.merge(id, 1, Integer::sum));
         }
+
+        boolean stockConflict = false;
+        for (Map.Entry<Long, Integer> entry : purchased.entrySet()) {
+            Product product = productRepository.lockById(entry.getKey()).orElse(null);
+            int available = product == null || product.getStock() == null ? 0 : product.getStock();
+            if (available < entry.getValue()) {
+                stockConflict = true;
+                log.error("Stripe session {} paid for {} of product #{} but only {} left: refund or replace it",
+                        sessionId, entry.getValue(), entry.getKey(), available);
+            }
+            if (product != null) {
+                decrementStock(product, entry.getValue());
+                log.info("Sold {} of product #{} ({})", entry.getValue(), product.getId(), product.getName());
+            }
+        }
+        stockHoldRepository.deleteAll(holds);
 
         // Clear buyer's cart
         if (cartId != null && !cartId.isBlank()) {
@@ -324,7 +375,7 @@ public class StripeCheckoutService {
                 .customerName(customerName)
                 .amountTotal(amountTotal)
                 .currency(currency)
-                .status("PAID")
+                .status(stockConflict ? STATUS_PAID_STOCK_CONFLICT : STATUS_PAID)
                 .cartSessionId(cartId)
                 .productIds(productIdsStr)
                 .createdAt(LocalDateTime.now())
@@ -391,6 +442,13 @@ public class StripeCheckoutService {
     public void validateStock(Product product, int quantity) {
         if (entityManager != null && product != null && entityManager.contains(product)) {
             entityManager.refresh(product);
+        }
+
+        long held = product == null ? 0 : stockHoldRepository.heldQuantity(product.getId(), Instant.now());
+        if (held > 0 && product.getStock() != null && product.getStock() >= quantity
+                && product.getStock() - held < quantity) {
+            throw new StockConflictException("Another customer is paying for " + product.getName()
+                    + " right now. If they don't finish, it will be available again within 45 minutes.");
         }
 
         if (product == null

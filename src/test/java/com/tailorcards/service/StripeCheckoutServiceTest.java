@@ -11,6 +11,7 @@ import com.tailorcards.api.exception.StockConflictException;
 import com.tailorcards.api.repository.CartItemRepository;
 import com.tailorcards.api.repository.OrderRepository;
 import com.tailorcards.api.repository.ProductRepository;
+import com.tailorcards.api.repository.StockHoldRepository;
 import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,11 +42,14 @@ class StripeCheckoutServiceTest {
     @Mock
     private OrderRepository orderRepository;
 
+    @Mock
+    private StockHoldRepository stockHoldRepository;
+
     private StripeCheckoutService stripeCheckoutService;
 
     @BeforeEach
     void setUp() {
-        stripeCheckoutService = new StripeCheckoutService(productRepository, cartItemRepository, orderRepository);
+        stripeCheckoutService = new StripeCheckoutService(productRepository, cartItemRepository, orderRepository, stockHoldRepository);
         ReflectionTestUtils.setField(stripeCheckoutService, "secretKey", "");
         ReflectionTestUtils.setField(stripeCheckoutService, "webhookSecret", "");
         ReflectionTestUtils.setField(stripeCheckoutService, "frontendUrl", "https://tailorcards.com");
@@ -147,7 +151,7 @@ class StripeCheckoutServiceTest {
                         assertTrue(params.getShippingAddressCollection().getAllowedCountries().contains(
                                 com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry.CA
                         ));
-                        assertTrue(params.getShippingAddressCollection().getAllowedCountries().contains(
+                        assertFalse(params.getShippingAddressCollection().getAllowedCountries().contains(
                                 com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry.US
                         ));
                         return mockSession;
@@ -206,7 +210,7 @@ class StripeCheckoutServiceTest {
                 .build();
 
         when(orderRepository.existsByStripeSessionId("cs_test_completed_123")).thenReturn(false);
-        when(productRepository.findById(5L)).thenReturn(Optional.of(product));
+        when(productRepository.lockById(5L)).thenReturn(Optional.of(product));
 
         Session mockSession = mock(Session.class);
         when(mockSession.getId()).thenReturn("cs_test_completed_123");
@@ -268,7 +272,7 @@ class StripeCheckoutServiceTest {
                 .build();
 
         when(orderRepository.existsByStripeSessionId("cs_test_conflict_123")).thenReturn(false);
-        when(productRepository.findById(5L)).thenReturn(Optional.of(product));
+        when(productRepository.lockById(5L)).thenReturn(Optional.of(product));
         when(productRepository.save(any(Product.class)))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 5L));
 

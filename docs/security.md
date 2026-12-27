@@ -173,7 +173,7 @@ Stripe uses hosted Checkout, reached by a full-page redirect, which CSP doesn't 
 **Local run, before committing.**
 - **Frontend:** 0 failures, 62 checks passed.
 - **API:** 0 failures, 62 passed.
-- **It found a real problem:** Swagger UI bundled DOMPurify 3.1.6, which has known XSS CVEs. The Swagger UI webjar is now pinned to 5.33.2 (DOMPurify 3.4.16).
+- **It found a real problem:** Swagger UI bundled DOMPurify 3.1.6, which has known XSS CVEs. The Swagger UI version is now set by `swagger-ui.version` in `pom.xml` (5.34.1, DOMPurify 3.4.17).
 
 ## Known limitations
 
