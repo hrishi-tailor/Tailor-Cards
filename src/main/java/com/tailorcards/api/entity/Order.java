@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -62,6 +63,9 @@ public class Order {
 
     @Column(name = "refunded_amount", precision = 10, scale = 2)
     private BigDecimal refundedAmount;
+
+    @Column(name = "shipped_at")
+    private Instant shippedAt;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

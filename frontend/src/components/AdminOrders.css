@@ -1,0 +1,72 @@
+/* Admin: website orders (page layout comes from AdminLedger.css) */
+
+.tc-orders,
+.tc-order ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tc-orders {
+  display: grid;
+  gap: 16px;
+}
+
+.tc-order {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 18px;
+  border: 1px solid var(--tc-border);
+  border-radius: var(--tc-radius-lg);
+  background: var(--tc-card);
+}
+
+.tc-order-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: 100%;
+}
+
+.tc-order-head h2 {
+  font-size: 18px;
+}
+
+.tc-order-head time {
+  color: var(--tc-text-secondary);
+}
+
+.tc-order-head strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-order-status {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--tc-radius);
+  font-size: 13px;
+}
+
+.tc-order-status.is-paid_stock_conflict {
+  font-weight: 700;
+}
+
+.tc-order-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.tc-order-body h3 {
+  margin-bottom: 4px;
+  font: 500 12px/1.4 var(--tc-font-mono);
+  color: var(--tc-text-secondary);
+}
+
+.tc-order-address {
+  white-space: pre-line;
+}
