@@ -105,7 +105,7 @@ class ProductControllerTest {
                 BigDecimal.valueOf(90.00),
                 BigDecimal.valueOf(5.00),
                 6.25,
-                "TCGplayer market price via pokemontcg.io, converted to CAD",
+                "TCGplayer market price, converted to CAD",
                 false,
                 null,
                 15,

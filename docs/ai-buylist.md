@@ -50,7 +50,7 @@ Customers see CAD at the daily Bank of Canada rate; amounts are stored in USD.
 
 ## Offers, trades and the approval estimate
 
-- **Cash** follows the buy rules in the README (condition tiers, graded, sealed). **Store credit** is `BUYLIST_TRADE_CREDIT_RATE` (80%); played and damaged cards get their cash rate plus the same trade bonus.
+- **Cash** follows the buy rules in the README (condition tiers, graded, sealed). **Store credit** is `BUYLIST_TRADE_CREDIT_RATE` (80%), never less than the cash rate; played and damaged cards get their cash rate plus the same trade bonus.
 - Customers can name their own price per card or the cash they want on top of a trade. Java compares it with the rules as an **ask ratio** (1.0 is exactly the store's rates). Asking for less raises the estimate by up to 15 points; asking for more lowers it, down to 15% at 50% over. Requests more than 15% over are red-flagged for the admin.
 - The **estimated approval rating** weighs eligible value, identification confidence, photo coverage on high-value lines, liquidity, bulk share and line count, clamped to 5-95% with up to three reasons that say what would raise it. Photos are optional, but without them the estimate caps at 90%. It is labelled as an estimate, not a guaranteed price or acceptance.
 
@@ -83,7 +83,7 @@ All optional, with safe defaults; no secrets live in the repository.
 | `RAPIDAPI_KEY` | — | Graded and sealed prices |
 | `GRADED_PRICE_CACHE_MINUTES` | `720` | Cache time for graded and sealed prices |
 
-Thresholds and weights live under `app.buylist-chat.*` in [`application.yaml`](../src/main/resources/application.yaml). Buy rates live in the `buy_rules` table (seeded by the migrations) and trade settings in `trade_parameters`, both editable in the admin.
+Thresholds and weights live under `app.buylist-chat.*` in [`application.yaml`](../src/main/resources/application.yaml). Buy rates live in the `buy_rules` table (seeded by the migrations) and trade settings in `trade_parameters`, both editable through the admin API.
 
 Storefront settings for the frontend build: `VITE_ANNOUNCEMENT` (a bar above the header), `VITE_CONTACT_EMAIL`, `VITE_INSTAGRAM_URL` and `VITE_TIKTOK_URL`. Anything left empty is hidden.
 
