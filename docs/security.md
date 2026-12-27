@@ -91,7 +91,7 @@ DELETE FROM admin_two_factor WHERE username = 'admin';
 - Pages using browser features they don't need.
 
 **API (Spring Security, every response including errors).**
-- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`. A JSON API never needs to run or be framed. Swagger UI gets its own policy allowing only its own scripts.
+- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`. A JSON API never needs to run or be framed.
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`. This is sent on every response, because the app sits behind Render's TLS proxy and sees plain HTTP.
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`.
 - `Permissions-Policy` with every feature off.
@@ -173,7 +173,8 @@ Stripe uses hosted Checkout, reached by a full-page redirect, which CSP doesn't 
 **Local run, before committing.**
 - **Frontend:** 0 failures, 62 checks passed.
 - **API:** 0 failures, 62 passed.
-- **It found a real problem:** Swagger UI bundled DOMPurify 3.1.6, which has known XSS CVEs. The Swagger UI version is now set by `swagger-ui.version` in `pom.xml` (5.34.1, DOMPurify 3.4.17).
+- **It found a real problem:** Swagger UI bundles DOMPurify, and every release so far ships a version with known XSS advisories (3.4.17 in 5.36.0; fixed in 3.5.0). The interactive page was removed; the OpenAPI description stays at `/v3/api-docs`.
+- **API coverage:** the API job imports that description, so ZAP requests every documented endpoint. It uses passive rules only, against the copy running in CI.
 
 ## Known limitations
 

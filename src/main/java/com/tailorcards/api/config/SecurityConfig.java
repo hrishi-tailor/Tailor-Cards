@@ -41,9 +41,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public API docs
                 .requestMatchers(
-                    "/v3/api-docs/**",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html"
+                    "/v3/api-docs/**"
                 ).permitAll()
                 // AWS pipelines: no login, every request is HMAC-signed (PipelineRequestGuard checks it)
                 .requestMatchers("/api/internal/**").permitAll()
@@ -105,17 +103,12 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** API responses: nothing may run or frame them. Swagger UI is the only HTML the backend serves. */
+    /** API responses: nothing may run or frame them. The backend serves no HTML. */
     static final String API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
-    static final String DOCS_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     static final String PERMISSIONS_POLICY = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
             + "magnetometer=(), microphone=(), payment=(), usb=()";
 
     private static void securityHeaders(org.springframework.security.config.annotation.web.configurers.HeadersConfigurer<HttpSecurity> headers) {
-        var docs = new org.springframework.security.web.util.matcher.OrRequestMatcher(
-                org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**"),
-                org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui.html"));
         headers
             // Sent on every response: the app is behind a TLS proxy, so requests arrive as plain HTTP
             .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000)
@@ -127,11 +120,7 @@ public class SecurityConfig {
             .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY))
             .crossOriginOpenerPolicy(coop -> coop.policy(
                     org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
-            .addHeaderWriter(new org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter(docs,
-                    new org.springframework.security.web.header.writers.StaticHeadersWriter("Content-Security-Policy", DOCS_CSP)))
-            .addHeaderWriter(new org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter(
-                    new org.springframework.security.web.util.matcher.NegatedRequestMatcher(docs),
-                    new org.springframework.security.web.header.writers.StaticHeadersWriter("Content-Security-Policy", API_CSP)));
+            .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter("Content-Security-Policy", API_CSP));
     }
 
     @Bean
