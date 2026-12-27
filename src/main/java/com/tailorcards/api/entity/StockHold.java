@@ -12,6 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /** Units of a product set aside while a buyer pays on Stripe's page. Counts until {@link #expiresAt}. */
@@ -33,6 +34,10 @@ public class StockHold {
 
     @Column(nullable = false)
     private Integer quantity;
+
+    /** Price charged per unit; null for holds made before it was recorded. */
+    @Column(name = "unit_price", precision = 10, scale = 2)
+    private BigDecimal unitPrice;
 
     @Column(name = "cart_session_id")
     private String cartSessionId;

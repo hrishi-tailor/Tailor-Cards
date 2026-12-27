@@ -95,7 +95,7 @@ Changes to the assistant are measured with an **evaluation harness**: 40 labelle
 ## Engineering decisions
 
 - **Stock holds:** starting checkout locks the product row and records a hold that lasts slightly longer than the Stripe page (31 minutes). A second buyer gets a clean `409` before paying. `@Version` on `Product` also catches concurrent edits.
-- **Stock is checked again when the signed webhook arrives.** If the card was sold elsewhere meanwhile (at a show, for example), the order is saved as `PAID_STOCK_CONFLICT` for a refund. Repeated webhook deliveries are recorded once.
+- **Stock is checked again when the signed webhook arrives.** If the card was sold elsewhere meanwhile (at a show, for example), the missing items are refunded automatically and the owner is emailed; if the refund fails, the order is saved as `PAID_STOCK_CONFLICT`. Repeated webhook deliveries are recorded once.
 - **Flyway with `ddl-auto=validate`.** Production was baselined at V1, so every later migration is idempotent and tested against a dump of the production schema.
 - **Prices in CAD, stored in USD.** Market data is USD (TCGplayer) or EUR (Cardmarket); customers see CAD at the daily Bank of Canada rate.
 - **Latency budget.** A 60-card lot is matched and priced in about 16 s (from 35 s), checked by a benchmark test that also fails if any price changes. See [docs/performance.md](docs/performance.md).
