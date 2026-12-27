@@ -41,7 +41,7 @@ Every change through the API is written to the [audit log](security.md#5-audit-l
 
 ## API
 
-All under `/api/admin/ledger`, ADMIN only (two-factor session required in production). OpenAPI docs at `/swagger-ui.html`.
+All under `/api/admin/ledger`, ADMIN only (two-factor session required in production). OpenAPI description at `/v3/api-docs`.
 
 | Method and path | Purpose |
 | :--- | :--- |

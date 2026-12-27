@@ -36,5 +36,5 @@ Include error payloads, HTTP response codes, or browser console stack traces.
 **Environment Details**
 - OS: [e.g. macOS 15, Ubuntu 24.04]
 - Browser: [e.g. Chrome 130, Safari 18]
-- Backend: [Java 21, Spring Boot 4.1.1]
+- Backend: [Java 25, Spring Boot 4.1.2]
 - Database: [PostgreSQL / Supabase]
