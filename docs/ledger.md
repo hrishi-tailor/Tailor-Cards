@@ -23,6 +23,7 @@ A **lot** is one purchase at one total cost: a card, a slab, or a whole sealed c
 
 - **Cost of goods** for a sale is the lot's cost shared out by units: `total cost x units sold / units in the lot`, to the cent. A case of 10 bought for $1,350 costs $135 per ETB sold. Cent rounding across many sales of one lot can differ from the total by a few cents.
 - **A giveaway** is a sale at $0. Its cost still counts, so it lowers profit as it should.
+- **Website sales are added automatically** when exactly one purchase with stock left has the same card id and kind. Otherwise the order says it isn't recorded, and the owner adds it.
 - **Revenue and profit count sales only.** Unsold stock is reported separately, at cost.
 - **Days listed** is from the lot's listing date to the sale date. Lots without a listing date have no days listed.
 - **Dates** are store dates in America/Toronto, so an 11 pm sale lands on that day.

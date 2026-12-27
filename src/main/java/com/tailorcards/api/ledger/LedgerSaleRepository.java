@@ -13,6 +13,8 @@ public interface LedgerSaleRepository extends JpaRepository<LedgerSale, Long> {
 
     List<LedgerSale> findByLotIdOrderBySoldOnAscIdAsc(Long lotId);
 
+    long countByClientRefStartingWith(String prefix);
+
     boolean existsByLotId(Long lotId);
 
     @Query("select coalesce(sum(s.quantity), 0) from LedgerSale s where s.lot.id = :lotId")
