@@ -40,7 +40,7 @@ export function SiteFooter() {
         </div>
         <div className="tc-footer-legal">
           <span>© {new Date().getFullYear()} Tailor Cards. Pokémon is a trademark of Nintendo, Creatures and Game Freak.</span>
-          <span>Secure checkout with Stripe</span>
+          <span><Link to="/shipping">Shipping</Link> · <Link to="/privacy">Privacy</Link> · Secure checkout with Stripe</span>
         </div>
       </div>
     </footer>

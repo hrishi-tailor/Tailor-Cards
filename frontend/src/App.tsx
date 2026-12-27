@@ -20,6 +20,8 @@ const ListingGenerator = lazy(() => import('./components/ListingGenerator').then
 const AdminProducts = lazy(() => import('./components/AdminProducts').then((m) => ({ default: m.AdminProducts })))
 const AdminLedger = lazy(() => import('./components/AdminLedger').then((m) => ({ default: m.AdminLedger })))
 const AdminOrders = lazy(() => import('./components/AdminOrders').then((m) => ({ default: m.AdminOrders })))
+const ShippingPage = lazy(() => import('./components/PolicyPages').then((m) => ({ default: m.ShippingPage })))
+const PrivacyPage = lazy(() => import('./components/PolicyPages').then((m) => ({ default: m.PrivacyPage })))
 const ShowMode = lazy(() => import('./components/ShowMode').then((m) => ({ default: m.ShowMode })))
 const SellRoute = lazy(() => import('./components/SellRoute').then((m) => ({ default: m.SellRoute })))
 const CheckoutSuccess = lazy(() => import('./components/CheckoutSuccess').then((m) => ({ default: m.CheckoutSuccess })))
@@ -43,6 +45,8 @@ function AppContent() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/shipping" element={<ShippingPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/shop/:category" element={<ShopPage />} />
           <Route path="/cart" element={<Cart />} />

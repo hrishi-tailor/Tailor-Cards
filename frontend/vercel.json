@@ -5,7 +5,7 @@
       "destination": "https://tailor-cards-api.onrender.com/api/:path*"
     },
     {
-      "source": "/:page(about|admin|cart|checkout|sell|shop|track|trade-assistant)/:rest*",
+      "source": "/:page(about|admin|cart|checkout|privacy|sell|shipping|shop|track|trade-assistant)/:rest*",
       "destination": "/index.html"
     }
   ],
