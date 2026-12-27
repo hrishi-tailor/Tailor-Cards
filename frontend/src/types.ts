@@ -359,7 +359,7 @@ export interface CreateProductPayload {
 export type LedgerItemKind = 'SINGLE' | 'GRADED' | 'SEALED' | 'SEALED_CASE' | 'LOT';
 export type LedgerChannel = 'CARD_SHOW' | 'FACEBOOK_MARKETPLACE' | 'INSTAGRAM' | 'EBAY' | 'WEBSITE' | 'BUYLIST' | 'OTHER';
 export type LedgerPaymentMethod = 'CASH' | 'E_TRANSFER' | 'CARD' | 'PAYPAL' | 'TRADE' | 'OTHER';
-export type LedgerEntrySource = 'MANUAL' | 'CSV_IMPORT' | 'SHOW_MODE';
+export type LedgerEntrySource = 'MANUAL' | 'CSV_IMPORT' | 'SHOW_MODE' | 'WEBSITE';
 
 export interface LedgerLotRequest {
   title: string;

@@ -361,6 +361,11 @@ export function AdminBuylist() {
             </Link>
           )}
           {!isDemoRole() && (
+            <Link to="/admin/orders" className="tc-admin-refresh-btn" title="What sold on the website and where it ships">
+              <span>Orders</span>
+            </Link>
+          )}
+          {!isDemoRole() && (
             <Link to="/admin/ledger" className="tc-admin-refresh-btn" title="What you bought and sold, with profit and margin">
               <span>Ledger</span>
             </Link>
