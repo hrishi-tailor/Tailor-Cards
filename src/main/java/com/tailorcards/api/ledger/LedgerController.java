@@ -71,6 +71,9 @@ public class LedgerController {
         if (source == EntrySource.CSV_IMPORT) {
             throw new IllegalArgumentException("Use the import endpoint for CSV files.");
         }
+        if (source == EntrySource.WEBSITE) {
+            throw new IllegalArgumentException("WEBSITE is only for sales recorded by the checkout.");
+        }
         LotView created = ledger.createLot(request, source);
         audit.record("LEDGER_LOT_CREATE", "LEDGER_LOT", created.id(), null, created);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -101,6 +104,9 @@ public class LedgerController {
                                                @RequestParam(defaultValue = "MANUAL") EntrySource source) {
         if (source == EntrySource.CSV_IMPORT) {
             throw new IllegalArgumentException("Use the import endpoint for CSV files.");
+        }
+        if (source == EntrySource.WEBSITE) {
+            throw new IllegalArgumentException("WEBSITE is only for sales recorded by the checkout.");
         }
         SaleView sale = ledger.recordSale(id, request, source);
         audit.record("LEDGER_SALE_CREATE", "LEDGER_SALE", sale.id(), null, sale);
