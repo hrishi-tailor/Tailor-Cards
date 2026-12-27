@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
         --category) ARGS+=("-Deval.category=$2"); shift ;;
         --cases) ARGS+=("-Deval.cases=$2"); shift ;;
         --model) ARGS+=("-Deval.model=$2"); shift ;;
+        --effort) ARGS+=("-Deval.effort=$2"); shift ;;
         --allow-regressions) ARGS+=("-Deval.allowRegressions=true") ;;
         *) echo "Unknown option: $1"; exit 1 ;;
     esac

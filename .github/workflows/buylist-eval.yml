@@ -8,6 +8,12 @@ on:
       repeats:
         description: Runs per case (majority vote)
         default: '1'
+      model:
+        description: Model to test (empty = the one in production)
+        default: ''
+      effort:
+        description: Effort level for models that support it (low, medium, high)
+        default: 'medium'
   schedule:
     - cron: '0 13 * * 1'
 
@@ -27,6 +33,9 @@ jobs:
       - name: Run evaluation
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ github.event.inputs.model }}
+          EVAL_EFFORT: ${{ github.event.inputs.effort || 'medium' }}
+          EVAL_REPEATS: ${{ github.event.inputs.repeats || '1' }}
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then
             echo "Add the ANTHROPIC_API_KEY repository secret to run the live evaluation."
@@ -34,7 +43,7 @@ jobs:
           fi
           # Single cases flip between runs: they are listed in the report, and the run fails only on failed model
           # calls or a drop in the overall pass rate
-          ./evaluation/run_buylist_eval.sh --allow-regressions --repeats "${{ github.event.inputs.repeats || '1' }}"
+          ./evaluation/run_buylist_eval.sh --allow-regressions --repeats "$EVAL_REPEATS" --effort "$EVAL_EFFORT"
 
       - name: Upload report
         if: always()

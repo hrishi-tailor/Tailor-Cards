@@ -28,7 +28,12 @@ public class AnthropicClient {
     private final String apiKey;
     private final String model;
     private final int maxTokens;
+    private final String effort;
     private final ObjectMapper objectMapper;
+
+    /** Extra output tokens for models that think before answering. */
+    private static final int THINKING_ROOM_TOKENS = 4096;
+    private static final java.util.Set<String> EFFORT_LEVELS = java.util.Set.of("low", "medium", "high", "xhigh", "max");
 
     @org.springframework.beans.factory.annotation.Autowired
     public AnthropicClient(
@@ -36,12 +41,14 @@ public class AnthropicClient {
             @Value("${ANTHROPIC_API_KEY:${app.anthropic.api-key:}}") String apiKey,
             @Value("${ANTHROPIC_MODEL:${app.anthropic.model:claude-haiku-4-5-20251001}}") String model,
             @Value("${app.anthropic.max-tokens:1024}") int maxTokens,
-            @Value("${app.anthropic.timeout-seconds:10}") int timeoutSeconds
+            @Value("${app.anthropic.timeout-seconds:10}") int timeoutSeconds,
+            @Value("${app.anthropic.effort:medium}") String effort
     ) {
         this.baseUrl = baseUrl;
         this.apiKey = cleanKey(apiKey);
         this.model = model != null && !model.isBlank() ? model.trim() : "claude-haiku-4-5-20251001";
         this.maxTokens = maxTokens > 0 ? maxTokens : 1024;
+        this.effort = effort != null && EFFORT_LEVELS.contains(effort.trim()) ? effort.trim() : "medium";
         this.objectMapper = new ObjectMapper();
         this.restClient = buildRestClient(baseUrl, this.apiKey, timeoutSeconds);
     }
@@ -76,6 +83,15 @@ public class AnthropicClient {
                 .trim();
     }
 
+    public AnthropicClient(String baseUrl, String apiKey, String model, int maxTokens, int timeoutSeconds) {
+        this(baseUrl, apiKey, model, maxTokens, timeoutSeconds, "medium");
+    }
+
+    /** Claude 5.5 and later small models think unless told otherwise and take an effort level; Haiku 4.5 rejects it. */
+    private boolean thinksByDefault() {
+        return model.contains("haiku-5");
+    }
+
     // Testing constructor
     public AnthropicClient(RestClient restClient, String model, int maxTokens) {
         this.restClient = restClient;
@@ -83,6 +99,7 @@ public class AnthropicClient {
         this.apiKey = "test-key";
         this.model = model;
         this.maxTokens = maxTokens;
+        this.effort = "medium";
         this.objectMapper = new ObjectMapper();
     }
 
@@ -95,7 +112,7 @@ public class AnthropicClient {
         if (baseUrl == null) {
             return new AnthropicClient(this.restClient, effectiveModel, maxTokens);
         }
-        return new AnthropicClient(baseUrl, apiKey, effectiveModel, maxTokens, timeoutSeconds);
+        return new AnthropicClient(baseUrl, apiKey, effectiveModel, maxTokens, timeoutSeconds, effort);
     }
 
     public String getModel() {
@@ -124,12 +141,14 @@ public class AnthropicClient {
 
     private Optional<AnthropicResponse> send(String systemPrompt, List<? extends Map<String, ?>> messages) {
         return sendRaw(systemPrompt, messages, null).map(raw -> {
-            String text = "";
-            JsonNode contentArray = raw.root().path("content");
-            if (contentArray.isArray() && !contentArray.isEmpty()) {
-                text = contentArray.get(0).path("text").asText("");
+            // Newer models put thinking blocks before the answer, so pick text blocks by type, not position
+            StringBuilder text = new StringBuilder();
+            for (JsonNode block : raw.root().path("content")) {
+                if ("text".equals(block.path("type").asText("text"))) {
+                    text.append(block.path("text").asText(""));
+                }
             }
-            return new AnthropicResponse(text, raw.inputTokens(), raw.outputTokens(), raw.latencyMs(), raw.costUsd());
+            return new AnthropicResponse(text.toString(), raw.inputTokens(), raw.outputTokens(), raw.latencyMs(), raw.costUsd());
         });
     }
 
@@ -152,7 +171,13 @@ public class AnthropicClient {
         try {
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", this.model);
-            requestBody.put("max_tokens", this.maxTokens);
+            if (thinksByDefault()) {
+                // Thinking counts toward max_tokens, so leave room for it on top of the answer
+                requestBody.put("max_tokens", this.maxTokens + THINKING_ROOM_TOKENS);
+                requestBody.put("output_config", Map.of("effort", this.effort));
+            } else {
+                requestBody.put("max_tokens", this.maxTokens);
+            }
             if (systemPrompt != null && !systemPrompt.isBlank()) {
                 requestBody.put("system", systemPrompt);
             }
@@ -185,6 +210,15 @@ public class AnthropicClient {
 
             log.info("Anthropic call completed: model='{}', latency={}ms, inputTokens={}, outputTokens={}, totalTokens={}, actualCostUsd=${}",
                     this.model, latencyMs, inTokens, outTokens, (inTokens + outTokens), estimatedCostUsd);
+
+            String stopReason = root.path("stop_reason").asText("");
+            if ("refusal".equals(stopReason)) {
+                log.warn("Anthropic declined the request (category={})", root.path("stop_details").path("category").asText("none"));
+                return Optional.empty();
+            }
+            if ("max_tokens".equals(stopReason)) {
+                log.warn("Anthropic reply was cut off at the token limit (model='{}', outputTokens={})", this.model, outTokens);
+            }
 
             return Optional.of(new RawResponse(root, inTokens, outTokens, latencyMs, estimatedCostUsd));
         } catch (Exception ex) {
@@ -338,7 +372,12 @@ public class AnthropicClient {
         String m = this.model.toLowerCase();
         BigDecimal inRate;
         BigDecimal outRate;
-        if (m.contains("haiku-4-5") || m.contains("haiku-4.5") || m.contains("haiku-4")) {
+        if (m.contains("haiku-5-5")) {
+            // Haiku 5.5: $0.10 / $0.50 per 1M tokens up to a 100K-token prompt, $0.50 / $2.50 above it
+            boolean longPrompt = inTokens > 100_000;
+            inRate = new BigDecimal(longPrompt ? "0.00000050" : "0.00000010");
+            outRate = new BigDecimal(longPrompt ? "0.00000250" : "0.00000050");
+        } else if (m.contains("haiku-4-5") || m.contains("haiku-4.5") || m.contains("haiku-4")) {
             // Haiku 4.5: $1.00 / 1M input ($0.00000100), $5.00 / 1M output ($0.00000500)
             inRate = new BigDecimal("0.00000100");
             outRate = new BigDecimal("0.00000500");

@@ -72,7 +72,8 @@ class BuylistAssistantEvalTest {
         CardLookupService lookup = new CardLookupService(new TcgdexPriceProvider("https://api.tcgdex.net/v2/en"), props);
         BuylistChatService service = new BuylistChatService(mock(AnthropicClient.class), mock(BuylistLlmBudget.class),
                 new LlmRateLimiter(1000), mock(BuylistDraftService.class), lookup, null, props, null, true);
-        AnthropicClient client = new AnthropicClient("https://api.anthropic.com/v1", key, model, 1024, 60);
+        AnthropicClient client = new AnthropicClient("https://api.anthropic.com/v1", key, model, 1024, 60,
+                System.getProperty("eval.effort", "medium"));
 
         List<CaseResult> results = new ArrayList<>();
         for (Case c : cases) {
