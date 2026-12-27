@@ -16,6 +16,7 @@ import moonbreon from '../assets/home/umbreon-vmax-alt-art.jpg'
 import umbreonSir from '../assets/home/umbreon-ex-prismatic-sir.jpg'
 import prismaticEtb from '../assets/home/prismatic-evolutions-etb-official.png'
 import './Home.css'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 const COLLECTION_IMAGES: Record<string, { src: string; product?: boolean }> = {
   slabs: { src: moonbreon },
@@ -29,6 +30,7 @@ const Arrow = () => (
 
 /** Landing page: hero, track record, categories, stock and recent sales, why buy here, and the sell band. */
 export function HomePage() {
+  usePageMeta(null, { path: '/' })
   const { products, loading } = useProducts()
   const [quickView, setQuickView] = useState<Product | null>(null)
 

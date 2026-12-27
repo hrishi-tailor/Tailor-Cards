@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /sell/track
+Disallow: /sell/scan
+
+Sitemap: https://www.tailorcards.com/sitemap.xml
