@@ -28,8 +28,8 @@ public class BuylistChatProperties {
     private String timezone = "America/Toronto";
     /** Chat model (BUYLIST_CHAT_MODEL), chosen with the evaluation in evaluation/buylist. */
     private String model = "claude-haiku-5-5";
-    /** Vision model for "Scan a card" (BUYLIST_SCAN_MODEL). Separate, because the evaluation doesn't cover scanning. */
-    private String scanModel = "claude-haiku-4-5-20251001";
+    /** Reads card photos and pasted lists (BUYLIST_READING_MODEL). Separate, because the evaluation only covers the chat. */
+    private String readingModel = "claude-haiku-4-5-20251001";
     private int maxTokens = 1024;
     private int timeoutSeconds = 30;
     private int quoteValidHours = 48;

@@ -97,7 +97,7 @@ public class CardScanService {
                            BuylistStorageService storage, CardLookupService lookup, BuylistLlmBudget budget,
                            LlmRateLimiter rateLimiter, BuylistDraftService drafts, DealCalculator deals,
                            ExchangeRateService exchangeRates) {
-        this(anthropicClient.withSettings(properties.getScanModel(), 1024, 45), sanitizer, storage, lookup, budget,
+        this(anthropicClient.withSettings(properties.getReadingModel(), 1024, 45), sanitizer, storage, lookup, budget,
                 rateLimiter, drafts, deals, exchangeRates, Clock.systemUTC());
     }
 

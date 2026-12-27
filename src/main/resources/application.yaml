@@ -130,7 +130,7 @@ app:
     require-email-verification: ${BUYLIST_CHAT_REQUIRE_EMAIL:false}
     timezone: America/Toronto
     model: ${BUYLIST_CHAT_MODEL:claude-haiku-5-5}
-    scan-model: ${BUYLIST_SCAN_MODEL:${app.anthropic.model}}
+    reading-model: ${BUYLIST_READING_MODEL:${app.anthropic.model}}
     max-tokens: 1024
     timeout-seconds: 30
     quote-valid-hours: 48

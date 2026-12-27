@@ -73,7 +73,7 @@ All optional, with safe defaults; no secrets live in the repository.
 | `CHATBOT_ENABLED` | `false` | Turns the AI buylist on |
 | `ANTHROPIC_API_KEY` | — | Chat, scanner and list normalisation |
 | `BUYLIST_CHAT_MODEL` | Claude Haiku 5.5 | Model for the chat |
-| `BUYLIST_SCAN_MODEL` | `ANTHROPIC_MODEL` (Claude Haiku 4.5) | Model for card scanning; must support vision |
+| `BUYLIST_READING_MODEL` | `ANTHROPIC_MODEL` (Claude Haiku 4.5) | Model that reads card photos and pasted lists; must support vision |
 | `ANTHROPIC_EFFORT` | `medium` | How much Haiku 5.5 thinks before answering (`low`, `medium`, `high`) |
 | `BUYLIST_CHAT_DAILY_SPEND_USD` | `5.00` | Daily AI spend ceiling |
 | `BUYLIST_CHAT_REQUIRE_EMAIL` | `false` | Require an emailed code before chatting |
