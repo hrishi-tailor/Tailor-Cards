@@ -1,0 +1,22 @@
+.tc-policy {
+  max-width: 44rem;
+}
+
+.tc-policy h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.tc-policy p,
+.tc-policy li {
+  line-height: 1.6;
+}
+
+.tc-policy ul {
+  padding-left: 1.25rem;
+}
+
+
+.tc-policy p a {
+  text-decoration: underline;
+}
