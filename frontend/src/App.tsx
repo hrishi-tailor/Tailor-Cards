@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { HomePage } from './components/HomePage'
 import { AboutPage } from './components/AboutPage'
+import { NotFoundPage } from './components/NotFoundPage'
 import { ShopPage } from './components/ShopPage'
 import { Cart } from './components/Cart'
 import { TrackLookup } from './components/TrackLookup'
@@ -100,7 +101,7 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </Suspense>
       </main>

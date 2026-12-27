@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useNavigate } from 'react-router-dom'
 
 /** /track: enter the tracking code from a submission receipt to open its status page. */
 export function TrackLookup() {
+  usePageMeta('Track a submission', { path: '/track' })
   const navigate = useNavigate()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')

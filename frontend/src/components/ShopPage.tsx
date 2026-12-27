@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-route
 import type { Product } from '../types'
 import { CATEGORIES, categoryBySlug, inCategory, matchesSearch } from '../catalog'
 import type { CategorySlug } from '../catalog'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useProducts } from '../hooks/useProducts'
 import { ProductCard } from './ProductCard'
 import { ProductQuickView } from './ProductQuickView'
@@ -25,6 +26,7 @@ export function ShopPage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const category = categoryBySlug(slug)
   const query = params.get('q') ?? ''
+  usePageMeta(category ? category.label : 'Shop all cards', { path: category ? `/shop/${category.slug}` : '/shop' })
   const sort = (SORTS.find((s) => s.id === params.get('sort'))?.id ?? 'featured') as Sort
   const inStockOnly = params.get('stock') === '1'
 
