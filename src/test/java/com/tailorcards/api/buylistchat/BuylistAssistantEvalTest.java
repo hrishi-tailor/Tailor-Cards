@@ -34,7 +34,7 @@ import static org.mockito.Mockito.mock;
  * ANTHROPIC_API_KEY=... ./mvnw test -Dtest=BuylistAssistantEvalTest -Deval.live=true
  *   -Deval.repeats=3            run each case 3 times, pass by majority (measures flakiness)
  *   -Deval.cases=id1,id2        only these cases;  -Deval.category=sealed  only one category
- *   -Deval.model=...            another model (default ANTHROPIC_MODEL or Haiku 4.5)
+ *   -Deval.model=...            another model (default ANTHROPIC_MODEL or the chat's model)
  *   -Deval.updateBaseline=true  save this run as the baseline
  *   -Deval.allowRegressions=true  report regressions without failing
  *
@@ -50,7 +50,7 @@ import static org.mockito.Mockito.mock;
 class BuylistAssistantEvalTest {
 
     static final Path DIR = Path.of("evaluation/buylist");
-    private static final String DEFAULT_MODEL = "claude-haiku-4-5-20251001";
+    private static final String DEFAULT_MODEL = new BuylistChatProperties().getModel();
     /** How far below the baseline pass rate a live run may land before it fails (runs of 40 cases vary by a few). */
     private static final double PASS_RATE_TOLERANCE = 0.10;
 

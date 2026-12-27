@@ -26,7 +26,10 @@ public class BuylistChatProperties {
     private boolean requireEmailVerification = true;
     /** Calendar used for "one submission per day". */
     private String timezone = "America/Toronto";
-    private String model = "claude-haiku-4-5-20251001";
+    /** Chat model (BUYLIST_CHAT_MODEL), chosen with the evaluation in evaluation/buylist. */
+    private String model = "claude-haiku-5-5";
+    /** Vision model for "Scan a card" (BUYLIST_SCAN_MODEL). Separate, because the evaluation doesn't cover scanning. */
+    private String scanModel = "claude-haiku-4-5-20251001";
     private int maxTokens = 1024;
     private int timeoutSeconds = 30;
     private int quoteValidHours = 48;
@@ -83,7 +86,7 @@ public class BuylistChatProperties {
         private int submissionsPerIpPerDay = 3;
         private int chatMessagesPerMinute = 10;
         private int maxMessageLength = 2000;
-        private int maxToolRounds = 5;
+        private int maxToolRounds = 8;
         private BigDecimal dailyLlmSpendUsd = new BigDecimal("5.00");
         private int maxLines = 1000;
         private int maxQuantityPerLine = 100;

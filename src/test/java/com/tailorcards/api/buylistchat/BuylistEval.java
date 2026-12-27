@@ -542,7 +542,9 @@ public final class BuylistEval {
     static String promptHash() {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest((BuylistChatService.SYSTEM_PROMPT
-                    + JSON.writeValueAsString(BuylistChatService.toolDefinitions())).getBytes(StandardCharsets.UTF_8));
+                    // Sorted keys: Map.of changes its order on every start, which changed the hash too
+                    + JSON.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                            .writeValueAsString(BuylistChatService.toolDefinitions())).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest).substring(0, 12);
         } catch (Exception e) {
             return "unknown";

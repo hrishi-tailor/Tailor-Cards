@@ -121,7 +121,7 @@ flowchart LR
 | Backend | Java 25 (Java 21 language level), Spring Boot 4.1, Spring Security, Spring Data JPA, Flyway, SpringDoc OpenAPI |
 | Frontend | React 19, TypeScript, Vite, React Router |
 | Data | PostgreSQL (Supabase in production), Supabase Storage |
-| AI | Anthropic Messages API (Claude Haiku 4.5 by default), tool use and vision |
+| AI | Anthropic Messages API (Claude Haiku 5.5 for the chat, Haiku 4.5 elsewhere), tool use and vision |
 | Payments | Stripe Checkout with signed webhooks |
 | Hosting | Backend: Docker on Render. Frontend: Vercel. See [Deployment](#deployment) |
 
