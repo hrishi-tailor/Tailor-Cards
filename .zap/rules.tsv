@@ -5,7 +5,7 @@
 10037	FAIL	(Server leaks information via X-Powered-By)
 10010	FAIL	(Cookie without HttpOnly: the app sets no cookies, so any cookie is a regression)
 10054	FAIL	(Cookie without SameSite)
-10003	FAIL	(Vulnerable JS library: e.g. Swagger UI's DOMPurify; update the dependency)
+10003	FAIL	(Vulnerable JS library: update the dependency)
 40012	FAIL	(Reflected XSS)
 10055	WARN	(CSP: img-src https: on the frontend and style-src 'unsafe-inline' for styles; scripts are never inline)
 10105	WARN	(HTTP Basic for admin: only ever over HTTPS in production, and admin routes also need TOTP)
