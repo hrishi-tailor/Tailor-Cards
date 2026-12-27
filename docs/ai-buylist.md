@@ -57,7 +57,7 @@ Customers see CAD at the daily Bank of Canada rate; amounts are stored in USD.
 ## Limits
 
 - One confirmed submission per email per America/Toronto day (a unique index; drafts don't count, admins can release it) and 3 per IP per day.
-- 10 chat messages a minute per session, 2000-character messages, 5 tool rounds per turn.
+- 10 chat messages a minute per session, 2000-character messages, 8 tool rounds per turn.
 - A global daily AI spend ceiling (`BUYLIST_CHAT_DAILY_SPEND_USD`, default $5). Past it, chat and scanning pause and pasted lists and CSVs use the Java parser.
 
 ## Admin
@@ -89,7 +89,7 @@ Thresholds and weights live under `app.buylist-chat.*` in [`application.yaml`](.
 
 Storefront settings for the frontend build: `VITE_ANNOUNCEMENT` (a bar above the header), `VITE_CONTACT_EMAIL`, `VITE_INSTAGRAM_URL` and `VITE_TIKTOK_URL`. Anything left empty is hidden.
 
-**Cost.** On Haiku 4.5 a chat turn is typically 2-5k input tokens and a few hundred output tokens, about $0.003-0.008. A card scan with front and back is about $0.005-0.01. Normalising a 1000-line paste is about $0.05-0.10. The daily ceiling caps the total.
+**Cost.** On Haiku 5.5 a chat request costs about $0.003 (measured by the evaluation). A card scan (Haiku 4.5) with front and back is about $0.005-0.01. Normalising a 1000-line paste is about $0.05-0.10. The daily ceiling caps the total.
 
 ## Evaluation
 
