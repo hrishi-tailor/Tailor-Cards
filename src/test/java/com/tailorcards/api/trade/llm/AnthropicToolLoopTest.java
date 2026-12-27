@@ -14,6 +14,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -151,5 +152,34 @@ class AnthropicToolLoopTest {
         assertThat(result.failed()).isFalse();
         assertThat(ms).as("three 300 ms lookups in parallel").isLessThan(800);
         s.server().verify();
+    }
+
+    @Test
+    @DisplayName("Haiku 5.5: thinking blocks go back unchanged with the tool result, and stay out of the reply")
+    void thinkingBlocksAreReplayed() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.anthropic.com/v1");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.anthropic.com/v1/messages")).andRespond(withSuccess("""
+                {"content":[{"type":"thinking","thinking":"","signature":"sig-1"},
+                            {"type":"tool_use","id":"tu_1","name":"get_card","input":{"card_id":"base1-4"}}],
+                 "stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":5}}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.anthropic.com/v1/messages"))
+                .andExpect(jsonPath("$.messages[1].content[0].type").value("thinking"))
+                .andExpect(jsonPath("$.messages[1].content[0].thinking").value(""))
+                .andExpect(jsonPath("$.messages[1].content[0].signature").value("sig-1"))
+                .andExpect(jsonPath("$.messages[2].content[0].tool_use_id").value("tu_1"))
+                .andRespond(withSuccess("""
+                        {"content":[{"type":"thinking","thinking":"private","signature":"sig-2"},{"type":"text","text":"Added it."}],
+                         "stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":5}}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnthropicClient.ToolLoopResult result = new AnthropicClient(builder.build(), "claude-haiku-5-5", 1024)
+                .runToolLoop("system", List.of(Map.of("role", "user", "content", "charizard")),
+                        List.of(Map.of("name", "get_card")), (name, input) -> "{}", 8);
+
+        assertThat(result.text()).isEqualTo("Added it.");
+        assertThat(result.failed()).isFalse();
+        server.verify();
     }
 }
